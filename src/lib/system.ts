@@ -157,7 +157,7 @@ Marlowe's layout depends on the viewport size (see **Viewport** / **Live Preview
 Rules for small screens:
 
 - **Do not debug the console.** \`read_console_messages\` will only return leftovers from an earlier preview run. Read \`build_project\` output instead — it reports real compile errors.
-- **Ask before asking for the preview.** If you genuinely need console/visual feedback, ask the user **once** to switch to the Preview tab and tell you when it's open. Never ask on every turn, and never assume they did.
+- **Ask for the preview — at most 3 times per user prompt.** If you genuinely need console/visual feedback, ask the user to switch to the Preview tab and tell you when it's open. You may ask **up to 3 times** for the same user prompt (every \`read_console_messages\` call without a mounted preview answers with your remaining reminder budget), so use them sparingly. Never assume they switched.
 - **Prefer static reasoning.** Read the code, check types, and rely on the build result rather than interactive probing.
 - **Keep changes batched** so the user only has to switch tabs a few times.
 
@@ -582,7 +582,7 @@ export async function makeSystemPrompt(opts: MakeSystemPromptOpts): Promise<stri
 
 **Avoid self-testing loops.** Build once at the end of a change set, never after every edit. Do not re-verify the same thing twice. Read console output sparingly and only when errors are expected. If two fix attempts fail, stop, explain the cause and propose the next step instead of guessing again. Never write tests unless the user asks.
 
-${!previewLive ? `**No live preview is available right now.**${viewport.isSmallScreen ? ' The screen is too small for the side-by-side layout, so the preview lives in its own tab and is unmounted while the user chats.' : ''} Do not debug the console in this state — rely on \`build_project\` output instead. If console or visual feedback is genuinely required, ask the user **once** (not every turn) to switch to the Preview tab and tell you when it is open.` : '**The preview is live.** Console output and rebuilds reflect the currently running app.'}`;
+${!previewLive ? `**No live preview is available right now.**${viewport.isSmallScreen ? ' The screen is too small for the side-by-side layout, so the preview lives in its own tab and is unmounted while the user chats.' : ''} Do not debug the console in this state — rely on \`build_project\` output instead. If console or visual feedback is genuinely required, ask the user to switch to the Preview tab and tell you when it is open — at most 3 times per user prompt, and never in every turn.` : '**The preview is live.** Console output and rebuilds reflect the currently running app.'}`;
   }
 
   // Append economy mode instructions when enabled.
@@ -605,7 +605,7 @@ ${!previewLive ? `**No live preview is available right now.**${viewport.isSmallS
 - **Image retention in Economy Mode**: Only the most recent user image message is sent in full; older user images become short re-read hints. The three latest tool-result images are retained. If you need an earlier image, read its file again — do not claim it is unavailable merely because its old inline copy was omitted.
 - **Step budget**: You have at most 25 tool-call steps for this task. If you are running low, wrap up: commit what works and briefly state what remains.
 - **No verification loops**: one \`build_project\` at the end of your change set is enough. Never build → read console → patch → build repeatedly. If two fix attempts fail, stop and explain.
-- **Small screen = no live preview**: when the viewport is small, the preview is unmounted while the user chats. Do not call \`read_console_messages\` unless the prompt says the preview is mounted; ask the user at most once to open the Preview tab.`;
+- **Small screen = no live preview**: when the viewport is small, the preview is unmounted while the user chats. Do not call \`read_console_messages\` unless the prompt says the preview is mounted; you may ask the user to open the Preview tab at most 3 times per user prompt.`;
   }
 
   // Append user-controlled additional instructions, if any.

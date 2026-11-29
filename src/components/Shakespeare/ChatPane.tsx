@@ -70,6 +70,7 @@ import { useGit } from '@/hooks/useGit';
 import { Quilly } from '@/components/Quilly';
 import { ShakespeareLogo } from '@/components/ShakespeareLogo';
 import { ChatInput, SlashCommand } from '@/components/Shakespeare/ChatInput';
+import { BuildProgressIndicator } from '@/components/Shakespeare/BuildProgressIndicator';
 import { ToolsDialog } from '@/components/Shakespeare/ToolsDialog';
 import { buildMessageContent } from '@/lib/buildMessageContent';
 import { DotAI } from '@/lib/DotAI';
@@ -1123,6 +1124,10 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
           </Button>
         </div>
       )}
+
+      {/* Live build progress - visible in the chat even when the preview pane
+          is not mounted (e.g. the small-screen tab layout) */}
+      <BuildProgressIndicator projectId={projectId} className="border-t px-4 py-2" />
 
       <ChatInput
         isLoading={isLoading}

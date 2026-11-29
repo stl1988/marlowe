@@ -77,3 +77,34 @@ export function projectIdFromPath(cwd: string | undefined): string | undefined {
   const parts = cwd.split('/').filter(Boolean);
   return parts.length > 0 ? parts[parts.length - 1] : undefined;
 }
+
+/**
+ * How often the AI may ask the user to switch to the Preview tab during one
+ * user prompt (one generation run). Bounds the "please open the preview"
+ * nagging on small screens while still allowing a few genuine attempts.
+ */
+export const PREVIEW_REMINDER_BUDGET = 3;
+
+const previewRemindersLeft = new Map<string, number>();
+
+/** Start a fresh reminder budget — called at the start of every user prompt. */
+export function resetPreviewReminderBudget(projectId: string): void {
+  previewRemindersLeft.set(projectId, PREVIEW_REMINDER_BUDGET);
+}
+
+/** Remaining reminders for the current user prompt. */
+export function getPreviewRemindersLeft(projectId: string): number {
+  const remaining = previewRemindersLeft.get(projectId);
+  return remaining ?? PREVIEW_REMINDER_BUDGET;
+}
+
+/**
+ * Consume one reminder. Returns the number of reminders still available
+ * *after* this one, so callers can word the hint accordingly.
+ */
+export function consumePreviewReminder(projectId: string): number {
+  const remaining = Math.max(0, getPreviewRemindersLeft(projectId) - 1);
+  previewRemindersLeft.set(projectId, remaining);
+  return remaining;
+}
+

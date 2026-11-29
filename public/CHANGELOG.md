@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.21.0] - 2026-11-29
+
+### Added
+- **Live build progress in the chat**: the current build phase (init → bundle → workers/assets → write → public) is now visible directly in the chat, not only in the preview toolbar. `buildProject()` already dispatches `buildProgress` window events for every build trigger, so a new `useBuildProgress(projectId)` hook (`src/hooks/useBuildProgress.ts`) and the `BuildProgressIndicator` component (`src/components/Shakespeare/BuildProgressIndicator.tsx`) surface it in two places: inline in the `build_project` tool call while the AI builds, and as a thin status row above the chat input. A short "Build complete" confirmation is shown for ~2.5 s and disappears on the next build-complete event. Phase labels reuse the existing `buildPhase*` translation keys, so the chat and the preview always show identical wording.
+- **Per-prompt preview reminder budget (3 per prompt)**: on small screens the AI may now ask the user to switch to the Preview tab up to **3 times per user prompt** instead of once. `PREVIEW_REMINDER_BUDGET`, `resetPreviewReminderBudget()`, `getPreviewRemindersLeft()` and `consumePreviewReminder()` live in `src/lib/viewport.ts`; the budget is reset at the start of every generation run in `SessionManager.startGeneration()`. Each `read_console_messages` call without a mounted preview consumes one reminder and reports how many remain, and the final one explicitly tells the AI not to ask again.
+
+### Changed
+- **Small-screen wording**: the system prompt's preview guidance now states the 3-per-prompt allowance in both the "Small Screens and the Preview" section, the Environment Awareness appendix and the Economy Mode rules, so the limit is unambiguous even in credit-saving mode.
+
 ## [10.20.2] - 2026-11-19
 
 ### Added

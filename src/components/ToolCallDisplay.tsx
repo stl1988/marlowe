@@ -36,6 +36,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ImageModelDialog } from '@/components/ImageModelDialog';
 import { ImageLightbox } from '@/components/ImageLightbox';
 import { useFSPaths } from '@/hooks/useFSPaths';
+import { BuildProgressIndicator } from '@/components/Shakespeare/BuildProgressIndicator';
 
 interface ToolInfo {
   icon: LucideIcon;
@@ -562,6 +563,13 @@ export function ToolCallDisplay({ toolName, toolArgs, state, result, projectId }
   // frozen because the raw JSON arguments only parse once fully received.
   const renderStreamingContent = () => {
     if (state === 'completed') return null;
+
+    // Build tool: show the live build phase (bundle → workers → assets → write
+    // → public) instead of an unlabelled spinner, so the chat mirrors what the
+    // preview toolbar shows.
+    if (toolName === 'build_project') {
+      return <BuildProgressIndicator projectId={projectId} className="-ml-2 mt-0.5" />;
+    }
 
     // Write tool (new and legacy)
     if (toolName === 'write' || toolName === 'text_editor_write') {

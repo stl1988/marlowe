@@ -18,6 +18,7 @@ import type { NPool } from '@nostrify/nostrify';
 import type { AppConfig } from '@/contexts/AppContext';
 import { getSentryInstance } from './sentry';
 import { isPPQProvider } from './ppq';
+import { resetPreviewReminderBudget } from './viewport';
 
 export type AIMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam | {
   role: 'assistant';
@@ -392,6 +393,10 @@ export class SessionManager {
     session.abortController = new AbortController();
     session.lastActivity = new Date();
     this.sessions.set(projectId, session);
+
+    // Every user prompt (generation run) gets a fresh allowance for asking the
+    // user to open the preview tab on small screens.
+    resetPreviewReminderBudget(projectId);
 
     this.emit('loadingChanged', projectId, true);
 

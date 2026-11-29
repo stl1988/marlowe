@@ -2,8 +2,11 @@ import { z } from 'zod';
 import { Tool, ToolResult } from './Tool';
 import { getConsoleMessages } from '@/lib/consoleMessages';
 import {
+  consumePreviewReminder,
+  getPreviewRemindersLeft,
   getViewportInfo,
   isPreviewFrameMounted,
+  PREVIEW_REMINDER_BUDGET,
   projectIdFromPath,
 } from '@/lib/viewport';
 
@@ -25,6 +28,10 @@ export interface ReadConsoleMessagesOptions {
  * inside it runs. On small screens (phones, narrow windows) the preview pane is
  * a separate tab and is unmounted while the user chats, so the tool reports
  * that no live preview exists instead of letting the AI debug stale messages.
+ *
+ * Each read without a mounted preview consumes one of the per-prompt
+ * "ask the user to open the preview" reminders (max 3 per user prompt), so the
+ * AI can nudge the user a few times but never nags endlessly.
  */
 export class ReadConsoleMessagesTool implements Tool<ReadConsoleMessagesParams> {
   readonly description = 'Read console messages from the project preview. Can filter by level and limit results. Returns no live data when the preview is not mounted (e.g. the user is on a small screen and has not switched to the preview tab).';
@@ -57,8 +64,8 @@ export class ReadConsoleMessagesTool implements Tool<ReadConsoleMessagesParams> 
     // Always apply a limit to prevent unbounded output
     messages = messages.slice(-limit);
 
-    const noPreviewHint = !previewLive && projectId !== undefined
-      ? this.buildNoPreviewHint(viewport.isSmallScreen, true)
+    const noPreviewHint = !previewLive && projectId
+      ? this.buildNoPreviewHint(viewport.isSmallScreen, projectId)
       : '';
 
     if (messages.length === 0) {
@@ -84,16 +91,27 @@ export class ReadConsoleMessagesTool implements Tool<ReadConsoleMessagesParams> 
   /**
    * Explain why the returned messages may be stale, so the AI doesn't start an
    * endless fix/test loop against an unmounted preview.
+   *
+   * For a known project this also consumes one reminder from the per-prompt
+   * budget of {@link PREVIEW_REMINDER_BUDGET}.
    */
-  private buildNoPreviewHint(isSmallScreen: boolean, hasProject: boolean): string {
-    if (!hasProject) {
-      return '\n\n⚠️ No live preview is mounted right now, so these entries may be from an earlier preview run.';
-    }
+  private buildNoPreviewHint(isSmallScreen: boolean, projectId: string): string {
+    const remaining = consumePreviewReminder(projectId);
 
-    if (isSmallScreen) {
-      return '\n\n⚠️ This preview is NOT currently running: the screen is too small for the side-by-side layout, so the preview opens in its own tab and is unmounted while the user chats. These messages may be stale. Ask the user once (do not repeat every turn) to switch to the Preview tab, then read the console again — or rely on `build_project` output instead.';
-    }
+    const layoutHint = isSmallScreen
+      ? 'The screen is too small for the side-by-side layout, so the preview opens in its own tab and is unmounted while the user chats.'
+      : 'The preview pane is currently not mounted.';
 
-    return '\n\n⚠️ No live preview is mounted right now, so these messages may be from an earlier preview run. Ask the user to open the Preview tab, then read the console again.';
+    const budgetHint = remaining > 0
+      ? `You may ask the user ${remaining} more time${remaining === 1 ? '' : 's'} in this prompt (${PREVIEW_REMINDER_BUDGET} per prompt).`
+      : `This was your last reminder for this prompt — do NOT ask again. Rely on \`build_project\` output and static code review.`;
+
+    return `\n\n⚠️ No live preview is running: ${layoutHint} These messages may be stale. Ask the user to switch to the Preview tab, then read the console again. ${budgetHint}`;
   }
+}
+
+/** Exposed for tests: remaining reminder budget without consuming one. */
+export function remainingPreviewReminders(cwd: string | undefined): number {
+  const projectId = projectIdFromPath(cwd);
+  return projectId ? getPreviewRemindersLeft(projectId) : PREVIEW_REMINDER_BUDGET;
 }

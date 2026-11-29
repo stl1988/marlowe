@@ -508,9 +508,18 @@ Marlowe's layout is responsive at `SMALL_SCREEN_BREAKPOINT` (1080 px, `src/lib/v
 - **Wide screens**: chat and preview are side by side; the preview iframe stays mounted and streams console messages.
 - **Small screens**: Chat / Preview / Code are separate tabs and the preview pane is unmounted while the user chats — no iframe, no fresh console output, and builds triggered from the chat only become visible after switching tabs.
 
-Because of this, the system prompt includes the live **Viewport** and **Live Preview** state, and contains a "Small Screens and the Preview" section instructing the AI not to debug the console there, to rely on `build_project` output, and to ask the user **at most once** per turn to open the Preview tab when visual/console feedback is genuinely needed.
+Because of this, the system prompt includes the live **Viewport** and **Live Preview** state, and contains a "Small Screens and the Preview" section instructing the AI not to debug the console there, to rely on `build_project` output, and to ask the user to open the Preview tab when visual/console feedback is genuinely needed — **at most 3 times per user prompt**.
 
-`read_console_messages` is aware of this: `ReadConsoleMessagesTool` takes `{ cwd }`, derives the project id via `projectIdFromPath()`, and checks `isPreviewFrameMounted()` from `src/lib/viewport.ts`. `PreviewPane` registers its iframe (via `registerPreviewFrame`/`unregisterPreviewFrame`) whenever the preview tab is active and a build exists. When no frame is mounted, the tool appends an explicit warning that the returned messages may be stale.
+The reminder allowance is enforced, not just described: `PREVIEW_REMINDER_BUDGET` / `resetPreviewReminderBudget()` / `consumePreviewReminder()` in `src/lib/viewport.ts` keep a per-project counter that `SessionManager.startGeneration()` resets at the start of every user prompt. Each `read_console_messages` call without a mounted preview consumes one reminder and appends the remaining count to its result; the last one instructs the AI not to ask again.
+
+## Live Build Progress in the Chat
+
+`buildProject()` dispatches `buildProgress` events itself, so build progress is available for *every* trigger (preview Build button, file save, auto-build, AI `build_project` tool). Two consumers render it:
+
+- `src/hooks/useBuildProgress.ts` — subscribes per project, keeps a short "done" state (~2.5 s) and clears on `buildComplete`/project change.
+- `src/components/Shakespeare/BuildProgressIndicator.tsx` — the shared row (`useBuildPhaseLabel` + spinner/check), rendered inline inside the `build_project` tool call in `ToolCallDisplay` and as a thin status row above the chat input in `ChatPane`. This is what makes the phase visible in the chat even when the preview pane is unmounted (small screens).
+
+`read_console_messages` is aware of this: `ReadConsoleMessagesTool` takes `{ cwd }`, derives the project id via `projectIdFromPath()`, and checks `isPreviewFrameMounted()` from `src/lib/viewport.ts`. `PreviewPane` registers its iframe (via `registerPreviewFrame`/`unregisterPreviewFrame`) whenever the preview tab is active and a build exists. When no frame is mounted, the tool appends an explicit warning that the returned messages may be stale, plus the remaining preview-reminder budget.
 
 ## "Vibed with MKStack"
 
