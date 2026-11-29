@@ -1,7 +1,7 @@
 import type { Tool, ToolResult } from "./Tool";
 import type { JSRuntimeFS } from "../JSRuntime";
 import { buildProject } from "../build";
-import { getViewportInfo, isPreviewFrameMounted, projectIdFromPath } from "../viewport";
+import { getViewportInfo, isPreviewFrameMounted, projectIdFromPath, PREVIEW_REMINDER_BUDGET } from "../viewport";
 
 export class BuildProjectTool implements Tool<void> {
   private fs: JSRuntimeFS;
@@ -55,7 +55,7 @@ export class BuildProjectTool implements Tool<void> {
     if (isPreviewFrameMounted(projectId)) return '';
 
     if (viewport.isSmallScreen) {
-      return `\n\nℹ️ The preview is NOT mounted (small screen: Chat/Preview/Code are separate tabs), so the user cannot see the result until they switch to the Preview tab. Do not read the console now — the build output above is the authoritative result. Mention the Preview tab at most once.`;
+      return `\n\nℹ️ The preview is NOT mounted (small screen: Chat/Preview/Code are separate tabs), so the user cannot see the result until they switch to the Preview tab. Do not read the console now — the build output above is the authoritative result. Mention the Preview tab at most ${PREVIEW_REMINDER_BUDGET} times per prompt.`;
     }
 
     return `\n\nℹ️ The preview is not mounted right now; the user needs the Preview tab open to see the result. Do not read the console until it is mounted.`;

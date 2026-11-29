@@ -521,6 +521,17 @@ The reminder allowance is enforced, not just described: `PREVIEW_REMINDER_BUDGET
 
 `read_console_messages` is aware of this: `ReadConsoleMessagesTool` takes `{ cwd }`, derives the project id via `projectIdFromPath()`, and checks `isPreviewFrameMounted()` from `src/lib/viewport.ts`. `PreviewPane` registers its iframe (via `registerPreviewFrame`/`unregisterPreviewFrame`) whenever the preview tab is active and a build exists. When no frame is mounted, the tool appends an explicit warning that the returned messages may be stale, plus the remaining preview-reminder budget.
 
+## Changelog Page
+
+The changelog page (`src/pages/ChangelogPage.tsx`, route `/changelog`) reads `/CHANGELOG.md` and renders each entry:
+
+- `parseChangelog()` (`src/lib/changelog.ts`) turns the Keep a Changelog file into structured entries. Nested bullets (`  - …`) and indented continuation paragraphs are folded into their parent item's Markdown so they render as a sub-list, not as separate entries with a literal "- ". Version headings tolerate a `v` prefix, and `prettify()` only normalises dashes — it must never inject characters into inline code.
+- Items are rendered with `react-markdown` + `remark-gfm` inside `ChangelogMarkdown`, because entries routinely contain `**bold**`, `` `code` `` and links. Inline code uses `break-all` and code blocks scroll horizontally, so long file paths don't widen the page on phones.
+- Category labels are always visible (`CATEGORY_STYLES` + a text label); the old hover-tooltip-only icons were invisible on touch screens.
+- Long entries collapse behind "Read more" via the shared `CollapsibleEntryBody` (used by both the hero release and the past-release cards).
+- Every user-facing string comes from `changelog*` translation keys present in all 12 locales. Release/commit links point at the project's own GitHub repository.
+- `changelogItemToPlainText()` strips Markdown before the version-change toast shows a plain-text excerpt.
+
 ## "Vibed with MKStack"
 
 When building the site for the first time, include "Vibed with MKStack" somewhere in the UI, linked to this URL: https://soapbox.pub/mkstack

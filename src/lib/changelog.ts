@@ -11,65 +11,116 @@ interface ChangelogEntry {
   }[];
 }
 
-/** Apply basic typographic transformations to a changelog item string. */
+/**
+ * Apply basic typographic transformations to a changelog item string.
+ *
+ * Only dashes are normalised — the rest of the string is kept as Markdown
+ * (`**bold**`, `` `code` ``, `[links](…)`) so the page can render it properly.
+ * Nothing may be inserted inside inline-code spans, which is why there is no
+ * orphan-prevention non-breaking space.
+ */
 function prettify(text: string): string {
   return text
-    .replace(/ -- /g, ' \u2014 ')  // space-dash-dash-space → em dash
-    .replace(/(\w)--(\w)/g, '$1\u2013$2') // word--word → en dash
-    .replace(/ (\S+)$/, '\u00A0$1'); // prevent orphaned last word
+    .replace(/ -- /g, ' \u2014 ')          // space-dash-dash-space → em dash
+    .replace(/(\w)--(\w)/g, '$1\u2013$2'); // word--word → en dash
+}
+
+/** Indentation width (in spaces) of a line, used to detect nested bullets. */
+function indentOf(line: string): number {
+  const match = line.match(/^(\s*)/);
+  return match ? match[1].replace(/\t/g, '  ').length : 0;
 }
 
 /**
  * Parse a Keep a Changelog formatted markdown string into structured data.
+ *
+ * Nested bullets and continuation paragraphs are folded into their parent
+ * item's Markdown text (indented), so the renderer can show them as a proper
+ * sub-list instead of loose list items that begin with a literal "- ".
+ *
  * @see https://keepachangelog.com/
  */
 function parseChangelog(markdown: string): ChangelogEntry[] {
   const entries: ChangelogEntry[] = [];
   let current: ChangelogEntry | null = null;
-  let currentCategory: ChangelogCategory | null = null;
 
-  for (const line of markdown.split('\n')) {
-    // Match version heading: ## [X.Y.Z] - YYYY-MM-DD
-    const versionMatch = line.match(/^## \[([^\]]+)\]\s*-\s*(.+)$/);
+  /** The item currently accepting continuations, plus its indent. */
+  let lastItem: { section: { items: string[] }; index: number; indent: number } | null = null;
+
+  const pushItem = (text: string, indent: number) => {
+    if (!current) return;
+    const section = current.sections[current.sections.length - 1];
+    if (section) {
+      section.items.push(prettify(text));
+      lastItem = { section, index: section.items.length - 1, indent };
+    } else {
+      // Item without a category heading — treat as "Changed"
+      current.sections.push({ category: 'Changed', items: [prettify(text)] });
+      lastItem = {
+        section: current.sections[current.sections.length - 1],
+        index: 0,
+        indent,
+      };
+    }
+  };
+
+  const appendToLastItem = (text: string, asSubBullet: boolean) => {
+    if (!lastItem) return;
+    const { section, index } = lastItem;
+    const prefix = asSubBullet ? '\n  - ' : ' ';
+    section.items[index] = section.items[index] + prefix + text;
+  };
+
+  for (const rawLine of markdown.split('\n')) {
+    // Version heading: ## [X.Y.Z] - YYYY-MM-DD (tolerate a "v" prefix)
+    const versionMatch = rawLine.match(/^##\s+\[?v?([^\]\s]+)\]?\s*-\s*(.+)$/);
     if (versionMatch) {
       current = { version: versionMatch[1], date: versionMatch[2].trim(), sections: [] };
       entries.push(current);
-      currentCategory = null;
+      lastItem = null;
       continue;
     }
 
-    // Match category heading: ### Added, ### Changed, etc.
-    const categoryMatch = line.match(/^### (.+)$/);
+    // Category heading: ### Added, ### Changed, etc.
+    const categoryMatch = rawLine.match(/^###\s+(.+)$/);
     if (categoryMatch && current) {
-      currentCategory = categoryMatch[1].trim() as ChangelogCategory;
-      current.sections.push({ category: currentCategory, items: [] });
+      const category = categoryMatch[1].trim() as ChangelogCategory;
+      current.sections.push({ category, items: [] });
+      lastItem = null;
       continue;
     }
 
-    // Match list item: - Description
-    const itemMatch = line.match(/^- (.+)$/);
+    // Skip document title and any higher-level headings.
+    if (/^#{1,2}\s/.test(rawLine)) {
+      continue;
+    }
+
+    // List item, possibly nested. `- ` and `* ` are both common.
+    const itemMatch = rawLine.match(/^(\s*)[-*]\s+(.+)$/);
     if (itemMatch && current) {
-      const section = current.sections[current.sections.length - 1];
-      if (section) {
-        section.items.push(prettify(itemMatch[1]));
+      const indent = indentOf(rawLine);
+      const text = itemMatch[2];
+
+      if (indent >= 2 && lastItem && indent > lastItem.indent) {
+        // Nested bullet → becomes an indented sub-bullet of the previous item.
+        appendToLastItem(text, true);
       } else {
-        // Item without a category heading — treat as "Changed"
-        current.sections.push({ category: 'Changed', items: [prettify(itemMatch[1])] });
+        pushItem(text, indent);
       }
       continue;
     }
 
-    // Lines that don't start with "- " but aren't blank may be a continuation or
-    // freeform text after the version heading (e.g. "Initial release of Shakespeare").
-    const trimmed = line.trim();
-    if (trimmed && current && !trimmed.startsWith('#')) {
-      const section = current.sections[current.sections.length - 1];
-      if (section) {
-        // Append to last item or add new item
-        section.items.push(prettify(trimmed));
+    // Continuation text (indented, or a wrapped paragraph) belongs to the
+    // previous item rather than becoming a bogus list entry.
+    const trimmed = rawLine.trim();
+    if (trimmed && current) {
+      if (lastItem && indentOf(rawLine) > 0) {
+        appendToLastItem(prettify(trimmed), false);
+      } else if (!lastItem) {
+        // Freeform text under a version heading with no category yet.
+        pushItem(trimmed, 0);
       } else {
-        // Freeform text under version with no category — store in a generic section
-        current.sections.push({ category: 'Changed', items: [prettify(trimmed)] });
+        appendToLastItem(prettify(trimmed), false);
       }
     }
   }
@@ -77,5 +128,17 @@ function parseChangelog(markdown: string): ChangelogEntry[] {
   return entries;
 }
 
-export { parseChangelog };
+/**
+ * Strip inline Markdown so a changelog item can be used as plain text
+ * (e.g. in a compact toast notification).
+ */
+function changelogItemToPlainText(item: string): string {
+  return item
+    .split('\n')[0]
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // links → label
+    .replace(/[*_`~]+/g, '')                 // emphasis / code markers
+    .trim();
+}
+
+export { parseChangelog, changelogItemToPlainText };
 export type { ChangelogEntry, ChangelogCategory };

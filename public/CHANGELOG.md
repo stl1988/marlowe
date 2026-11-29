@@ -1,5 +1,17 @@
 # Changelog
 
+## [10.21.1] - 2026-11-29
+
+### Fixed
+- **Changelog page is usable on phones again**: entries are no longer squeezed by long unbroken file paths, the version/date headers wrap instead of overflowing, and every category now shows its label permanently (the old icon-only bullets were explained by hover tooltips, which don't exist on touch screens). A shared `CollapsibleEntryBody` handles the "Read more" toggle for both the hero release and past release cards.
+- **Changelog items render as real Markdown**: `**bold**` summaries, `` `code` `` and links were previously displayed as raw source text. Items now go through `react-markdown` (+ `remark-gfm`) with `break-all` inline code and horizontally scrollable code blocks, so paths stay readable without widening the page. Category labels, "Read more"/"Show less", empty states, load errors and the pre-release banner text come from new `changelog*` translation keys in all 12 UI languages (which also fixed leftover "Shakespeare" mentions in the pt/ha/ig/yo/zh changelog strings).
+- **`parseChangelog` keeps structure and Markdown**: nested bullets (`  - …`) and indented continuation paragraphs are folded into their parent item as a proper sub-list instead of becoming separate entries with a literal leading "- ", version headings tolerate a `v` prefix, and the `prettify` pass no longer injects a non-breaking space that leaked into inline code. A new `changelogItemToPlainText()` strips the Markdown before the "What's new" toast shows an excerpt.
+- **Build visibility note matches the real prompt budget**: after a successful build with no mounted preview, `build_project` now says the Preview tab may be mentioned at most `PREVIEW_REMINDER_BUDGET` (3) times per prompt instead of "at most once".
+- **Changelog release links point at this repository**: version links use the project's own GitHub releases/commits instead of the upstream GitLab project.
+
+### Changed
+- **Changelog page layout**: narrower, better-scaled typography on small screens (`text-[15px]` → `text-base` on the hero entry), spacing that collapses gracefully, and `min-w-0` guards so nothing can force horizontal scrolling.
+
 ## [10.21.0] - 2026-11-29
 
 ### Added
