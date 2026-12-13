@@ -111,6 +111,8 @@ interface NsiteFormData {
   siteTitle: string;
   siteDescription: string;
   dTag: string;
+  /** Publish a NIP-5A snapshot (kind 5128) alongside the manifest. */
+  publishSnapshot: boolean;
 }
 
 interface NetlifyFormData {
@@ -220,6 +222,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     siteTitle: '',
     siteDescription: '',
     dTag: '',
+    publishSnapshot: false,
   });
   const [netlifyForm, setNetlifyForm] = useState<NetlifyFormData>({
     siteId: '',
@@ -325,6 +328,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           sourceUrl,
           // Root site: no siteIdentifier → kind 15128; Named site: pass dTag → kind 35128
           siteIdentifier: nsiteForm.siteType === 'named' ? (nsiteForm.dTag || undefined) : undefined,
+          publishSnapshot: nsiteForm.publishSnapshot,
         });
       } else if (selectedProvider.type === 'netlify') {
         const netlifyProvider = selectedProvider;
@@ -725,9 +729,13 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
             savedNsec={legacy?.nsec}
             savedSiteTitle={savedSiteTitle}
             savedSiteDescription={savedSiteDescription}
+            publishSnapshot={nsiteForm.publishSnapshot}
             onSiteTypeChange={handleNsiteSiteTypeChange}
             onSiteTitleChange={handleNsiteSiteTitleChange}
             onSiteDescriptionChange={handleNsiteSiteDescriptionChange}
+            onPublishSnapshotChange={(enabled) =>
+              setNsiteForm((prev) => ({ ...prev, publishSnapshot: enabled }))
+            }
           />
           {nsiteVfsConfig && (
             <button
@@ -876,6 +884,50 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
                 <ExternalLink className="h-4 w-4" />
               </Button>
             </div>
+
+            {(() => {
+              // NIP-5A kind 5128 snapshot published alongside this deploy.
+              const snap = deployResult.metadata?.snapshot;
+              if (typeof snap !== 'object' || snap === null) return null;
+
+              const url = (snap as Record<string, unknown>).url;
+              const aggregateHash = (snap as Record<string, unknown>).aggregateHash;
+              if (typeof url !== 'string') return null;
+
+              return (
+                <div className="space-y-2 pt-1">
+                  <Label>{t('deploySnapshotTitle')}</Label>
+                  <div className="flex gap-2">
+                    <Input value={url} readOnly className="flex-1 font-mono text-xs" />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => window.open(url, '_blank')}
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t('deploySnapshotDescription')}
+                  </p>
+                  {typeof aggregateHash === 'string' && (
+                    <p className="break-all font-mono text-[10px] text-muted-foreground/70">
+                      {t('deploySnapshotVersion', { hash: aggregateHash })}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
+            {(() => {
+              const snapshotError = deployResult.metadata?.snapshotError;
+              if (typeof snapshotError !== 'string' || !snapshotError) return null;
+              return (
+                <p className="text-xs text-amber-600 dark:text-amber-400">
+                  {t('deploySnapshotFailed', { error: snapshotError })}
+                </p>
+              );
+            })()}
 
             {(() => {
               const skipped = deployResult.metadata?.skippedFiles;

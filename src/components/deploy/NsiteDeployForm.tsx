@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Switch } from '@/components/ui/switch';
 
 interface NsiteDeployFormProps {
   /** Human-readable project name — used to default the title */
@@ -16,9 +17,12 @@ interface NsiteDeployFormProps {
   savedSiteDescription?: string;
   /** Present only when the project was previously deployed with a dedicated keypair (v1) */
   savedNsec?: string;
+  /** Whether to also publish a NIP-5A snapshot (kind 5128) of each deploy */
+  publishSnapshot?: boolean;
   onSiteTypeChange: (type: 'root' | 'named') => void;
   onSiteTitleChange: (title: string) => void;
   onSiteDescriptionChange: (description: string) => void;
+  onPublishSnapshotChange?: (enabled: boolean) => void;
 }
 
 export function NsiteDeployForm({
@@ -27,9 +31,11 @@ export function NsiteDeployForm({
   savedSiteTitle,
   savedSiteDescription,
   savedNsec,
+  publishSnapshot = false,
   onSiteTypeChange,
   onSiteTitleChange,
   onSiteDescriptionChange,
+  onPublishSnapshotChange,
 }: NsiteDeployFormProps) {
   const [siteTitle, setSiteTitle] = useState(savedSiteTitle ?? projectName);
   const [siteDescription, setSiteDescription] = useState(savedSiteDescription ?? '');
@@ -126,6 +132,26 @@ export function NsiteDeployForm({
           rows={3}
         />
       </div>
+
+      {/* Version snapshots (NIP-5A kind 5128) */}
+      {onPublishSnapshotChange && (
+        <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+          <div className="space-y-1">
+            <Label htmlFor="nsite-snapshot" className="cursor-pointer">
+              Keep a version snapshot
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Publishes an additional kind 5128 event for this exact version, so older
+              versions stay reachable by their own address even after you deploy again.
+            </p>
+          </div>
+          <Switch
+            id="nsite-snapshot"
+            checked={publishSnapshot}
+            onCheckedChange={onPublishSnapshotChange}
+          />
+        </div>
+      )}
     </div>
   );
 }

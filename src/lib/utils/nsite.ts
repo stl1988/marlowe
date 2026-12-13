@@ -1,6 +1,15 @@
 /**
- * Utilities for the nsite v2 deployment spec.
+ * Utilities for the nsite v2 spec (NIP-5A).
  */
+
+/** Root site manifest kind — replaceable per pubkey, no `d` tag. */
+export const NSITE_ROOT_SITE_KIND = 15128;
+
+/** Named site manifest kind — addressable by pubkey + kind + `d`. */
+export const NSITE_NAMED_SITE_KIND = 35128;
+
+/** Manifest snapshot kind — a regular event capturing one site version. */
+export const NSITE_SNAPSHOT_KIND = 5128;
 
 /** Max length of a valid nsite dTag — must fit as a DNS label component */
 const DTAG_MAX_LENGTH = 13;
@@ -110,4 +119,101 @@ export function buildNsiteUrl(opts: {
     return `https://${base36}${siteIdentifier}.${gateway}`;
   }
   return `https://${npub}.${gateway}`;
+}
+
+/** Encode raw bytes as a lowercase base36 string (no padding). */
+function bytesToBase36(bytes: Uint8Array): string {
+  const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz';
+  const BASE = 36n;
+
+  let value = 0n;
+  for (let i = 0; i < bytes.length; i++) {
+    value = (value << 8n) | BigInt(bytes[i]);
+  }
+
+  if (value === 0n) return '0';
+
+  const digits: string[] = [];
+  while (value > 0n) {
+    digits.push(ALPHABET[Number(value % BASE)]);
+    value = value / BASE;
+  }
+
+  return digits.reverse().join('');
+}
+
+/**
+ * Encode a 32-byte hex identifier (pubkey or event id) as the 50-character
+ * lowercase base36 form that NIP-5A canonical subdomains use.
+ */
+export function hexToBase36(hex: string): string {
+  const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytesToBase36(bytes).padStart(50, '0');
+}
+
+/**
+ * URL for one immutable snapshot, identified by its event id.
+ * NIP-5A canonical form: `https://v{snapshotIdB36}.{gateway}`
+ */
+export function buildNsiteSnapshotUrl(opts: {
+  snapshotEventId: string;
+  gateway: string;
+}): string {
+  return `https://v${hexToBase36(opts.snapshotEventId)}.${opts.gateway}`;
+}
+
+/**
+ * Compute the NIP-5A site aggregate hash.
+ *
+ * The digest identifies a specific site version and is independent of tag
+ * order and of every non-`path` tag, so two manifests describing the same
+ * files produce the same value (and therefore the same site version).
+ *
+ * Algorithm (normative):
+ *   1. Collect every `path` tag.
+ *   2. Emit `<sha256hash> <absolute-path>\n` per tag.
+ *   3. Sort the lines lexicographically.
+ *   4. SHA-256 the concatenated UTF-8 bytes.
+ *   5. Encode the digest as lowercase hex.
+ *
+ * @param pathTags `["path", "/absolute/path", "<sha256>"]` triples.
+ */
+export async function computeAggregateHash(
+  pathTags: Array<[string, string, string]> | string[][],
+): Promise<string> {
+  const lines = pathTags
+    .filter((tag) => tag[0] === 'path' && typeof tag[1] === 'string' && typeof tag[2] === 'string')
+    .map(([, path, hash]) => `${hash} ${path}\n`)
+    .sort();
+
+  const bytes = new TextEncoder().encode(lines.join(''));
+  const digest = await crypto.subtle.digest('SHA-256', bytes.buffer as ArrayBuffer);
+
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Whether an addressable coordinate (`kind:pubkey:d`) refers to a named site.
+ * Used when deciding what a snapshot is capturing.
+ */
+export function isNamedSiteCoordinate(coordinate: string): boolean {
+  return coordinate.startsWith(`${NSITE_NAMED_SITE_KIND}:`);
+}
+
+/**
+ * Addressable coordinate for a site manifest, as used by the `a`/`A` tags.
+ * Root sites have no identifier, so their coordinate ends after the pubkey.
+ */
+export function siteCoordinate(opts: {
+  pubkey: string;
+  siteIdentifier?: string;
+}): string {
+  const kind = opts.siteIdentifier ? NSITE_NAMED_SITE_KIND : NSITE_ROOT_SITE_KIND;
+  return `${kind}:${opts.pubkey}:${opts.siteIdentifier ?? ''}`;
 }

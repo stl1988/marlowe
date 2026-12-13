@@ -58,6 +58,12 @@ export interface NsiteDeployConfig {
    * When absent → publishes kind 15128 (root site), URL = {npub}.{gateway}
    */
   siteIdentifier?: string;
+  /**
+   * Also publish a NIP-5A manifest snapshot (kind 5128) of this deploy, which
+   * keeps the version addressable by snapshot event id. Off by default because
+   * it costs one extra event per deploy.
+   */
+  publishSnapshot?: boolean;
 }
 
 /**

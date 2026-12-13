@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.23.0] - 2026-11-29
+
+### Added
+- **nsite manifest snapshots (NIP-5A kind 5128)**: nsite deploys can now optionally publish a manifest snapshot alongside the site manifest, so each version stays addressable by its own event id even after the next deploy overwrites the manifest. The snapshot copies the manifest's `path` tags and its aggregate `x` tag verbatim, references the captured site with an `a` tag, and copies `A`/`app` lineage tags unchanged. It is served at the canonical `https://v{snapshotIdB36}.{gateway}` address. Enable it with the new "Keep a version snapshot" switch in the nsite deploy form. Snapshot failures never fail a deploy — the live site is already published, and the error is shown next to the result.
+- **NIP-5A aggregate site hash**: every nsite manifest now carries an `["x", "<sha256>", "aggregate"]` tag computed per the spec (collect `path` tags, emit `<hash> <path>\n` lines, sort lexicographically, SHA-256 the UTF-8 bytes, lowercase hex). It is order-independent and ignores non-`path` tags, so equivalent manifests hash identically — and it is computed after the SPA `/404.html` fallback is added, so the manifest and its snapshot always agree.
+- **`src/lib/utils/nsite.ts` grows the spec primitives**: exported kind constants (`NSITE_ROOT_SITE_KIND`, `NSITE_NAMED_SITE_KIND`, `NSITE_SNAPSHOT_KIND`), `computeAggregateHash()`, `hexToBase36()`, `buildNsiteSnapshotUrl()` and `siteCoordinate()`, plus a test suite covering the documented aggregate-hash algorithm, tag-order independence and the 50-character base36 snapshot label.
+
+### Fixed
+- **Keep-alive console noise**: the silent-audio retry loop no longer logs an error on every click. A rejected `play()` during retry is expected (the gesture isn't necessarily a valid autoplay activation), so it now stays silent and waits for the next interaction. A `NotSupportedError` — the audio element has no usable source any more — stops the retry loop entirely and logs a single warning instead of repeating forever. This was the source of the repeated "Keep-alive retry failed" console errors.
+
 ## [10.22.0] - 2026-11-29
 
 ### Added

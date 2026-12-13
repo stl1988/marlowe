@@ -122,8 +122,27 @@ export function useKeepAlive({ enabled, title, artist, artwork = [] }: UseKeepAl
         element.play().then(() => {
           markPlaying(element);
           clearRetryListeners();
-        }).catch((retryError) => {
-          console.error('Keep-alive retry failed:', retryError);
+        }).catch((retryError: unknown) => {
+          // A rejected play() here is expected: the gesture that triggered the
+          // retry may not be a valid autoplay activation (e.g. the element was
+          // detached or the browser needs a stronger gesture). Keep the
+          // listeners in place for the next interaction instead of spamming the
+          // console with errors on every click.
+          if (audioElementRef.current !== element) return;
+
+          const name = retryError instanceof DOMException ? retryError.name : undefined;
+
+          // The element has no usable source any more (torn down, or the media
+          // file failed to decode). Retrying can never succeed, so stop trying.
+          if (name === 'NotSupportedError') {
+            clearRetryListeners();
+            isActiveRef.current = false;
+            setIsActive(false);
+            console.warn('Keep-alive disabled: the silent audio source could not be played.');
+            return;
+          }
+
+          // Otherwise stay silent — the next pointerdown/keydown retries.
         });
       };
       const onPointerDown = () => retry();

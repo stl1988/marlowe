@@ -521,6 +521,16 @@ The reminder allowance is enforced, not just described: `PREVIEW_REMINDER_BUDGET
 
 `read_console_messages` is aware of this: `ReadConsoleMessagesTool` takes `{ cwd }`, derives the project id via `projectIdFromPath()`, and checks `isPreviewFrameMounted()` from `src/lib/viewport.ts`. `PreviewPane` registers its iframe (via `registerPreviewFrame`/`unregisterPreviewFrame`) whenever the preview tab is active and a build exists. When no frame is mounted, the tool appends an explicit warning that the returned messages may be stale, plus the remaining preview-reminder budget.
 
+## nsite Deploy Internals (NIP-5A)
+
+`src/lib/deploy/NsiteAdapter.ts` publishes site manifests; `src/lib/utils/nsite.ts` holds the spec primitives and must stay the single source of truth.
+
+- **Kinds**: root site `15128` (no `d`), named site `35128` (`d` = 1–13 char DNS label), manifest snapshot `5128`.
+- **Aggregate hash**: every manifest includes `["x", "<sha256>", "aggregate"]`, computed by `computeAggregateHash()` from **only** the `path` tags — `<sha256> <path>\n` lines, lexicographically sorted, SHA-256'd, lowercase hex. It is order-independent and must never include non-`path` tags. Compute it **after** the SPA `/404.html` fallback is added, or the manifest and its snapshot will disagree.
+- **Snapshots** (`publishSnapshot` on `NsiteDeployConfig`, "Keep a version snapshot" switch in the deploy form): a regular kind-5128 event that copies the manifest's `path` tags, includes exactly one `x` tag matching the manifest's aggregate hash, includes exactly one `a` tag referencing the captured site (`siteCoordinate()`), copies `A`/`app` lineage tags unchanged, and is served at `https://v{snapshotIdB36}.{gateway}` (`buildNsiteSnapshotUrl()`).
+- **Snapshots are best-effort**: a failure is reported in `metadata.snapshotError` and shown next to the deploy result, but never fails the deploy itself — the live site is already published by then.
+- **Branding/keys**: never reuse upstream `shakespeare:` storage keys here.
+
 ## Changelog Page
 
 The changelog page (`src/pages/ChangelogPage.tsx`, route `/changelog`) reads `/CHANGELOG.md` and renders each entry:

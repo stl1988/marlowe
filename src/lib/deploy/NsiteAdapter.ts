@@ -5,13 +5,15 @@ import mime from 'mime';
 import { nip19 } from 'nostr-tools';
 import type { JSRuntimeFS } from '../JSRuntime';
 import type { DeployAdapter, DeployOptions, DeployResult, NsiteDeployConfig } from './types';
-import { buildNsiteUrl } from '../utils/nsite';
-
-/** nsite v2 root-site kind (replaceable by pubkey+kind) */
-const NSITE_ROOT_SITE_KIND = 15128;
-
-/** nsite v2 named-site kind (addressable by pubkey+kind+d) */
-const NSITE_NAMED_SITE_KIND = 35128;
+import {
+  buildNsiteUrl,
+  buildNsiteSnapshotUrl,
+  computeAggregateHash,
+  siteCoordinate,
+  NSITE_NAMED_SITE_KIND,
+  NSITE_ROOT_SITE_KIND,
+  NSITE_SNAPSHOT_KIND,
+} from '../utils/nsite';
 
 /** BUD-02 Blossom authorization event kind */
 const BLOSSOM_AUTH_KIND = 24242;
@@ -309,6 +311,7 @@ export class NsiteAdapter implements DeployAdapter {
   private siteDescription?: string;
   private sourceUrl?: string;
   private siteIdentifier?: string;
+  private publishSnapshot: boolean;
 
   constructor(config: NsiteDeployConfig) {
     this.fs = config.fs;
@@ -321,6 +324,7 @@ export class NsiteAdapter implements DeployAdapter {
     this.siteDescription = config.siteDescription;
     this.sourceUrl = config.sourceUrl;
     this.siteIdentifier = config.siteIdentifier;
+    this.publishSnapshot = config.publishSnapshot ?? false;
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
@@ -447,6 +451,12 @@ export class NsiteAdapter implements DeployAdapter {
     const serverTags: string[][] = serverBases.map(url => ['server', url]);
     const relayTags: string[][] = this.relayUrls.map(url => ['relay', url]);
 
+    // NIP-5A aggregate hash: a deterministic digest of only the `path` tags.
+    // It identifies this exact site version, so equivalent manifests published
+    // by different pubkeys hash identically. Snapshots MUST carry the same
+    // value, which is why it is computed once here.
+    const aggregateHash = await computeAggregateHash(pathTags);
+
     const tags: string[][] = [];
 
     // d tag must come first for addressable events (kind 35128)
@@ -454,7 +464,7 @@ export class NsiteAdapter implements DeployAdapter {
       tags.push(['d', this.siteIdentifier]);
     }
 
-    tags.push(...pathTags, ...serverTags, ...relayTags);
+    tags.push(...pathTags, ['x', aggregateHash, 'aggregate'], ...serverTags, ...relayTags);
 
     if (this.siteTitle) {
       tags.push(['title', this.siteTitle]);
@@ -483,6 +493,55 @@ export class NsiteAdapter implements DeployAdapter {
     // actually took it, and publishing to the group as a whole reports success
     // the moment one of them does — throwing away what the others said.
     const publish = await publishToRelays(this.nostr, manifestEvent, this.relayUrls);
+
+    // ── Step 5b: Publish a manifest snapshot (NIP-5A, kind 5128) ─────────────
+    // A snapshot preserves this exact version addressably by event id, so a
+    // later deploy doesn't overwrite the history. It is a regular event that
+    // copies the manifest's `path` tags and its aggregate `x` tag verbatim,
+    // and references the captured site through an `a` tag. Snapshot failures
+    // never fail the deploy — the live site is already published.
+    let snapshot:
+      | { eventId: string; url: string; aggregateHash: string; publishedTo: string[] }
+      | undefined;
+    let snapshotError: string | undefined;
+
+    if (this.publishSnapshot) {
+      try {
+        const snapshotTags: string[][] = [
+          ['a', siteCoordinate({ pubkey, siteIdentifier: this.siteIdentifier })],
+        ];
+
+        // Copy lineage and hints unchanged when present.
+        for (const tag of tags) {
+          if (tag[0] === 'A' || tag[0] === 'app') snapshotTags.push(tag);
+        }
+
+        snapshotTags.push(...pathTags, ['x', aggregateHash, 'aggregate'], ...serverTags, ...relayTags);
+
+        if (this.siteTitle) snapshotTags.push(['title', this.siteTitle]);
+        if (this.siteDescription) snapshotTags.push(['description', this.siteDescription]);
+        if (this.sourceUrl) snapshotTags.push(['source', this.sourceUrl]);
+
+        const snapshotEvent = await signEventWithRetry(this.signer, {
+          kind: NSITE_SNAPSHOT_KIND,
+          content: '',
+          created_at: Math.floor(Date.now() / 1000),
+          tags: snapshotTags,
+        });
+
+        const snapshotPublish = await publishToRelays(this.nostr, snapshotEvent, this.relayUrls);
+
+        snapshot = {
+          eventId: snapshotEvent.id,
+          url: buildNsiteSnapshotUrl({ snapshotEventId: snapshotEvent.id, gateway: this.gateway }),
+          aggregateHash,
+          publishedTo: snapshotPublish.accepted,
+        };
+      } catch (error) {
+        snapshotError = error instanceof Error ? error.message : String(error);
+        console.warn('Manifest snapshot could not be published:', snapshotError);
+      }
+    }
 
     // Build the canonical deployed URL (always the long-form base36 or npub URL)
     const siteUrl = buildNsiteUrl({
@@ -529,6 +588,11 @@ export class NsiteAdapter implements DeployAdapter {
         eventId: manifestEvent.id,
         relaysAccepted: publish.accepted,
         relaysRejected: publish.rejected,
+        /** NIP-5A aggregate hash of the `path` tags (indexed via the `x` tag). */
+        aggregateHash,
+        /** Published kind-5128 snapshot of this version, when enabled. */
+        snapshot,
+        snapshotError,
       },
     };
   }
