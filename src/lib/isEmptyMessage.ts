@@ -35,6 +35,7 @@ function getMessageContent(message: AIMessage): string {
  * A message is empty if:
  * - Its trimmed text content is empty
  * - Its reasoning content (if present) is empty
+ * - It has no structured reasoning blocks (OpenRouter/Anthropic)
  * - It has no tool calls
  */
 export function isEmptyMessage(message: AIMessage): boolean {
@@ -46,7 +47,13 @@ export function isEmptyMessage(message: AIMessage): boolean {
   const content = getMessageContent(message).trim();
   const reasoningContent = hasReasoningContent(message) ? message.reasoning_content.trim() : '';
   const hasToolCalls = message.tool_calls && message.tool_calls.length > 0;
+  // Signed reasoning blocks count as content: some providers stream only these
+  // (no text alias), and dropping them would surface a spurious EmptyMessageError.
+  const hasReasoningDetails =
+    'reasoning_details' in message &&
+    Array.isArray((message as { reasoning_details?: unknown }).reasoning_details) &&
+    ((message as { reasoning_details: unknown[] }).reasoning_details.length > 0);
 
   // Message is empty if there's no content, no reasoning, and no tool calls
-  return !content && !reasoningContent && !hasToolCalls;
+  return !content && !reasoningContent && !hasReasoningDetails && !hasToolCalls;
 }

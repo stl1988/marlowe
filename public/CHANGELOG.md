@@ -1,5 +1,17 @@
 # Changelog
 
+## [10.24.0] - 2026-11-29
+
+### Added
+- **Structured reasoning blocks survive tool calls** (ported from Shakespeare 9.22.0): new `src/lib/reasoningDetails.ts` (`ReasoningDetail`, `mergeReasoningDetails`). Providers such as OpenRouter return Anthropic thinking as signed blocks (`reasoning.text` with a signature, or `reasoning.encrypted`) instead of the plain-text `reasoning_content` alias. `SessionManager` now accumulates streamed `delta.reasoning_details` chunks, merging pieces that share an index, and stores them on the assistant message. They are echoed back on the next request — which is what lets a model continue its reasoning after a tool call — while the plain-text alias is still stripped to avoid re-billing the whole trace.
+
+### Fixed
+- **`isEmptyMessage` and reasoning-only responses**: a message carrying only `reasoning_details` (no text, no `reasoning_content`, no tool calls) was treated as empty and raised a spurious `EmptyMessageError`. Signed reasoning blocks now count as content.
+- **Reasoning-strip is detail-aware**: `stripReasoningContent()` removes only the plain-text `reasoning_content` alias and deliberately keeps `reasoning_details`, so Marlowe's token-saving behaviour and Anthropic's signed-thinking requirement no longer conflict.
+
+### Changed
+- **Upstream sync progress**: second feature ported from Shakespeare 9.22.0, with Marlowe's Reasoning History toggle, Economy Mode and token-saving behaviour preserved.
+
 ## [10.23.1] - 2026-11-29
 
 ### Fixed

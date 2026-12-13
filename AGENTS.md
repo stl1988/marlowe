@@ -520,6 +520,12 @@ The reminder allowance is enforced, not just described: `PREVIEW_REMINDER_BUDGET
 
 `read_console_messages` is aware of this: `ReadConsoleMessagesTool` takes `{ cwd }`, derives the project id via `projectIdFromPath()`, and checks `isPreviewFrameMounted()` from `src/lib/viewport.ts`. `PreviewPane` registers its iframe (via `registerPreviewFrame`/`unregisterPreviewFrame`) whenever the preview tab is active and a build exists. When no frame is mounted, the tool appends an explicit warning that the returned messages may be stale, plus the remaining preview-reminder budget.
 
+## Reasoning Payloads
+
+- **`reasoning_content`** — plain-text thinking trace from DeepSeek/LiteLLM/Z.ai/ollama. Displayed in the UI, stripped before sending (`stripReasoningContent`) unless the project's Reasoning History toggle asks for it. Source of the token saving: re-sending traces re-bills them as input on every turn.
+- **`reasoning_details`** — signed structured blocks from OpenRouter/Anthropic (`src/lib/reasoningDetails.ts`). Merged per index while streaming, stored on the assistant message, and **always** sent back: without them an Anthropic model loses its reasoning after a tool call. `stripReasoningContent()` removes only the alias, never the blocks.
+- `isEmptyMessage()` counts either form as content, so a reasoning-only response is not reported as an `EmptyMessageError`.
+
 ## Console Hygiene in the AI Loop
 
 These are the console sources most likely to turn noisy; each is intentionally bounded:

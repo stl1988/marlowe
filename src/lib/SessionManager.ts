@@ -19,11 +19,18 @@ import type { AppConfig } from '@/contexts/AppContext';
 import { getSentryInstance } from './sentry';
 import { isPPQProvider } from './ppq';
 import { resetPreviewReminderBudget } from './viewport';
+import { mergeReasoningDetails, type ReasoningDetail } from './reasoningDetails';
 
 export type AIMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam | {
   role: 'assistant';
   content: string;
   reasoning_content?: string;
+  /**
+   * OpenRouter/Anthropic structured reasoning blocks. Unlike the plain-text
+   * `reasoning_content`, these must be sent back unmodified for the model to
+   * continue its reasoning after a tool call (they carry a signature).
+   */
+  reasoning_details?: ReasoningDetail[];
   tool_calls?: OpenAI.Chat.Completions.ChatCompletionMessageToolCall[];
 } | {
   /** Images returned by tools are carried separately and moved to user messages
@@ -43,6 +50,11 @@ const MAX_TOOL_IMAGES = 3;
  * not need it back (DeepSeek explicitly forbids sending it), and re-sending
  * it would re-bill the entire thinking trace as input tokens on every turn.
  * This is a send-time transformation only — `session.messages` stays intact.
+ *
+ * Structured `reasoning_details` are an exception: they are the signed blocks
+ * OpenRouter/Anthropic require to continue reasoning after a tool call, so they
+ * are preserved even though the plain-text alias is dropped. When a message
+ * carries both, only the alias is removed.
  */
 function stripReasoningContent(
   msgs: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
@@ -726,6 +738,10 @@ export class SessionManager {
 
         let accumulatedContent = '';
         let accumulatedReasoningContent = '';
+        // Structured reasoning blocks (OpenRouter/Anthropic). These carry a
+        // signature and must be echoed back to let the model continue thinking
+        // after a tool call.
+        const accumulatedReasoningDetails: ReasoningDetail[] = [];
         const accumulatedToolCalls: Map<number, OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall> = new Map();
         let finishReason: string | null = null;
 
@@ -753,6 +769,11 @@ export class SessionManager {
             // ollama uses 'reasoning'
           } else if (delta && 'reasoning' in delta && typeof delta.reasoning === 'string') {
             reasoningContent = delta.reasoning;
+          }
+          // OpenRouter also sends structured blocks, which must be sent back for
+          // Claude to keep its thinking.
+          if (delta && 'reasoning_details' in delta && Array.isArray(delta.reasoning_details)) {
+            mergeReasoningDetails(accumulatedReasoningDetails, delta.reasoning_details as ReasoningDetail[]);
           }
           if (reasoningContent) {
             accumulatedReasoningContent += reasoningContent;
@@ -847,6 +868,7 @@ export class SessionManager {
           role: 'assistant',
           content: accumulatedContent,
           ...(accumulatedReasoningContent && { reasoning_content: accumulatedReasoningContent }),
+          ...(accumulatedReasoningDetails.length > 0 && { reasoning_details: accumulatedReasoningDetails }),
           ...(accumulatedToolCalls.size > 0 && { tool_calls: [...accumulatedToolCalls.values()] })
         };
 
