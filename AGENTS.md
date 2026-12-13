@@ -459,7 +459,6 @@ Translation keys are organized by functionality:
 Marlowe includes a per-project **Economy Mode** that helps users control AI token costs. When enabled, credit-saving instructions are appended to the system prompt on every turn.
 
 ### Behaviour when Economy Mode is ON
-
 The AI is instructed to:
 - Plan the minimal set of tool calls needed before acting
 - Use `offset`/`limit` when reading files to avoid loading entire files unnecessarily
@@ -520,6 +519,14 @@ The reminder allowance is enforced, not just described: `PREVIEW_REMINDER_BUDGET
 - `src/components/Shakespeare/BuildProgressIndicator.tsx` — the shared row (`useBuildPhaseLabel` + spinner/check), rendered inline inside the `build_project` tool call in `ToolCallDisplay` and as a thin status row above the chat input in `ChatPane`. This is what makes the phase visible in the chat even when the preview pane is unmounted (small screens).
 
 `read_console_messages` is aware of this: `ReadConsoleMessagesTool` takes `{ cwd }`, derives the project id via `projectIdFromPath()`, and checks `isPreviewFrameMounted()` from `src/lib/viewport.ts`. `PreviewPane` registers its iframe (via `registerPreviewFrame`/`unregisterPreviewFrame`) whenever the preview tab is active and a build exists. When no frame is mounted, the tool appends an explicit warning that the returned messages may be stale, plus the remaining preview-reminder budget.
+
+## Console Hygiene in the AI Loop
+
+These are the console sources most likely to turn noisy; each is intentionally bounded:
+
+- **`useKeepAlive`** — a rejected retry `play()` is expected (the gesture may not be a valid autoplay activation) and stays silent; `NotSupportedError` stops the retry loop with a single warning. Never log every retry attempt as an error.
+- **`useAICredits` / `ChatPane` balance polling** — the balance is polled every 2 s during generation. Each distinct failure is logged once (`loggedCreditsErrors`), and polling suspends after `CREDITS_MAX_FAILURES` (3) consecutive failures, resetting on success and at the start of each run.
+- **`SessionManager.startGeneration()`** — user cancellation is checked **before** `console.error`. Stopping generation is a normal action; the OpenAI client can surface it as a plain `Error: Request was aborted.`, so the message is matched as well as `APIUserAbortError`/`AbortError`.
 
 ## nsite Deploy Internals (NIP-5A)
 

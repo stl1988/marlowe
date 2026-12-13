@@ -41,6 +41,13 @@ function canQueryCredits(provider: AIProvider, userPubkey: string | undefined): 
   return false;
 }
 
+/**
+ * Failures already reported to the console, keyed by provider + message.
+ * The balance is polled aggressively during generation, so each distinct
+ * failure is surfaced once instead of on every tick.
+ */
+const loggedCreditsErrors = new Set<string>();
+
 /** Custom hook to fetch AI provider credits */
 export function useAICredits(provider: AIProvider | undefined) {
   const { user } = useCurrentUser();
@@ -64,8 +71,17 @@ export function useAICredits(provider: AIProvider | undefined) {
         const data = await ai.get('/credits');
         return creditsResponseSchema.parse(data);
       } catch (error) {
-        if (error instanceof Error && !error.message.includes('Connection error')) {
-          console.error('Error fetching AI credits:', error);
+        // Only log the first failure per provider: the balance is polled every
+        // couple of seconds during generation, so a persistent failure (offline,
+        // CORS, endpoint moved) would otherwise flood the console.
+        const message = error instanceof Error ? error.message : String(error);
+        const isConnectionError =
+          error instanceof Error && error.message.includes('Connection error');
+        const key = `${provider.id}:${message}`;
+
+        if (!isConnectionError && !loggedCreditsErrors.has(key)) {
+          loggedCreditsErrors.add(key);
+          console.warn('Could not fetch AI credits (further identical failures are suppressed):', message);
         }
         throw error;
       }

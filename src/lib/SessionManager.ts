@@ -988,12 +988,20 @@ export class SessionManager {
         }
       }
     } catch (error) {
-      console.error('AI generation error:', error);
+      // Handle user cancellation first: stopping generation is a normal action,
+      // not a failure, so it must not be logged as an error. (A stop-message
+      // abort surfaces as a plain Error whose message is "Request was aborted.",
+      // which is why the message is checked too.)
+      const isAbort =
+        error instanceof OpenAI.APIUserAbortError ||
+        (error instanceof Error && error.name === 'AbortError') ||
+        (error instanceof Error && /request was aborted/i.test(error.message));
 
-      // Handle user cancellation
-      if (error instanceof OpenAI.APIUserAbortError || (error instanceof Error && error.name === 'AbortError')) {
+      if (isAbort) {
         return; // User cancelled
       }
+
+      console.error('AI generation error:', error);
 
       // Log unexpected TypeErrors to Sentry for investigation
       if (error instanceof TypeError) {

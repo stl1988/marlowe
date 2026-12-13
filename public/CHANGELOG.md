@@ -1,5 +1,11 @@
 # Changelog
 
+## [10.23.1] - 2026-11-29
+
+### Fixed
+- **Console noise from the credit-balance poller**: when the balance endpoint is unreachable (offline, CORS, endpoint moved), `useAICredits` no longer writes an error on every 2-second tick. Each distinct failure is reported once as a warning, and `ChatPane` now stops polling after 3 consecutive failures instead of firing a doomed request for the whole generation. The failure streak resets on a successful read and at the start of each run, so a transient outage recovers automatically.
+- **Stopping a generation is no longer logged as an error**: `SessionManager` inspected `console.error` before checking for user cancellation, so a normal stop produced an "AI generation error" entry. Aborts are now detected first — including the OpenAI client's plain `Error: Request was aborted.` form, not only `APIUserAbortError`/`AbortError` — and return silently.
+
 ## [10.23.0] - 2026-11-29
 
 ### Added

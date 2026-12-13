@@ -549,12 +549,18 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
 
   // Live credit balance. PayPerQ is polled throughout generation and for a
   // short settling window afterwards because charges can be posted post-hoc.
+  /** Consecutive balance failures after which polling gives up. */
+  const CREDITS_MAX_FAILURES = 3;
   const ppqProvider = currentProvider && isPPQProvider(currentProvider) ? currentProvider : undefined;
   const ppqScope = ppqProvider ? aiCreditsQueryKey(ppqProvider).join(':') : undefined;
   const { data: creditsData, refetch: refetchCredits } = useAICredits(currentProvider);
   const creditsBalance = creditsData?.amount;
   const wasLoadingRef = useRef(false);
   const creditsFetchingRef = useRef(false);
+  /** Consecutive failed balance reads; resets on success. */
+  const creditsFailureStreakRef = useRef(0);
+  /** Set once the balance endpoint keeps failing, so polling stops. */
+  const creditsPollingSuspendedRef = useRef(false);
   const previousPPQBalanceRef = useRef<{ scope: string; projectId: string; balance: number } | null>(null);
 
   const refreshCredits = useCallback(() => {
@@ -563,7 +569,15 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
     if (creditsFetchingRef.current) return;
     creditsFetchingRef.current = true;
     void refetchCredits().then(
-      () => { creditsFetchingRef.current = false; },
+      (result) => {
+        creditsFetchingRef.current = false;
+        if (result.status === 'error') {
+          creditsFailureStreakRef.current++;
+        } else {
+          creditsFailureStreakRef.current = 0;
+          creditsPollingSuspendedRef.current = false;
+        }
+      },
       () => { creditsFetchingRef.current = false; },
     );
   }, [refetchCredits]);
@@ -572,18 +586,34 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
     const justFinished = wasLoadingRef.current && !isLoading;
     wasLoadingRef.current = isLoading;
 
+    // Poll one balance reading at a time, and give up after a few consecutive
+    // failures (provider offline, CORS, endpoint moved) instead of firing a
+    // doomed request every two seconds for the whole run.
+    const tick = () => {
+      if (creditsPollingSuspendedRef.current) return;
+      if (creditsFailureStreakRef.current >= CREDITS_MAX_FAILURES) {
+        creditsPollingSuspendedRef.current = true;
+        return;
+      }
+      refreshCredits();
+    };
+
     if (isLoading) {
       if (!ppqProvider) return;
-      refreshCredits();
-      const interval = setInterval(refreshCredits, 2000);
+      creditsFailureStreakRef.current = 0;
+      creditsPollingSuspendedRef.current = false;
+      tick();
+      const interval = setInterval(tick, 2000);
       return () => clearInterval(interval);
     }
 
     if (!justFinished) return;
 
-    refreshCredits();
+    creditsFailureStreakRef.current = 0;
+    creditsPollingSuspendedRef.current = false;
+    tick();
     if (ppqProvider) {
-      const interval = setInterval(refreshCredits, 2000);
+      const interval = setInterval(tick, 2000);
       const timeout = setTimeout(() => {
         clearInterval(interval);
       }, 15000);
@@ -594,7 +624,7 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
     }
 
     // Other credit-bearing providers keep the original post-hoc refresh.
-    const timer = setTimeout(refreshCredits, 5000);
+    const timer = setTimeout(tick, 5000);
     return () => clearTimeout(timer);
   }, [isLoading, ppqProvider, refreshCredits]);
 
