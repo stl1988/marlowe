@@ -128,6 +128,8 @@
   "skippedSourceMaps_other": "{{count}} source maps were skipped (debug artifacts, not needed on the deployed site)",
   "uploadReportTitle": "Blossom servers",
   "deploySnapshotTitle": "Version snapshot",
+  "snapshotToggleLabel": "Keep a version snapshot",
+  "snapshotToggleDescription": "Publishes an additional kind 5128 event for this exact version, so older versions stay reachable at their own address even after you deploy again.",
   "deploySnapshotDescription": "This version is preserved as its own snapshot, so it stays reachable at this address even after you deploy again.",
   "deploySnapshotVersion": "Site version: {{hash}}",
   "deploySnapshotFailed": "The site was published, but the version snapshot could not be saved: {{error}}",

@@ -128,6 +128,8 @@
   "skippedSourceMaps_other": "{{count}} source map sono state saltate (artefatti di debug, non necessari sul sito pubblicato)",
   "uploadReportTitle": "Server Blossom",
   "deploySnapshotTitle": "Istantanea della versione",
+  "snapshotToggleLabel": "Conserva un'istantanea della versione",
+  "snapshotToggleDescription": "Pubblica un evento kind 5128 aggiuntivo per questa versione esatta: le versioni precedenti restano raggiungibili al loro indirizzo anche dopo un nuovo deploy.",
   "deploySnapshotDescription": "Questa versione viene salvata come istantanea separata, quindi resta raggiungibile a questo indirizzo anche dopo un nuovo deploy.",
   "deploySnapshotVersion": "Versione del sito: {{hash}}",
   "deploySnapshotFailed": "Il sito è stato pubblicato, ma non è stato possibile salvare l'istantanea della versione: {{error}}",

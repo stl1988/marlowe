@@ -114,6 +114,8 @@
   "skippedSourceMaps_other": "{{count}} mapas de origem foram ignorados (artefatos de depuração, desnecessários no site publicado)",
   "uploadReportTitle": "Servidores Blossom",
   "deploySnapshotTitle": "Instantâneo da versão",
+  "snapshotToggleLabel": "Guardar instantâneo da versão",
+  "snapshotToggleDescription": "Publica um evento kind 5128 adicional para esta versão exata, para que versões anteriores continuem acessíveis no seu próprio endereço mesmo após uma nova publicação.",
   "deploySnapshotDescription": "Esta versão é guardada como um instantâneo próprio, mantendo-se acessível neste endereço mesmo depois de uma nova publicação.",
   "deploySnapshotVersion": "Versão do site: {{hash}}",
   "deploySnapshotFailed": "O site foi publicado, mas não foi possível guardar o instantâneo da versão: {{error}}",

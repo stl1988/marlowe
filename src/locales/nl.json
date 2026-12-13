@@ -128,6 +128,8 @@
   "skippedSourceMaps_other": "{{count}} source maps zijn overgeslagen (debug-artefacten, niet nodig op de gedeployde site)",
   "uploadReportTitle": "Blossom-servers",
   "deploySnapshotTitle": "Versie-snapshot",
+  "snapshotToggleLabel": "Versie-snapshot bewaren",
+  "snapshotToggleDescription": "Publiceert een extra kind-5128-event voor precies deze versie, zodat oudere versies op hun eigen adres bereikbaar blijven ook na een nieuwe deploy.",
   "deploySnapshotDescription": "Deze versie wordt als eigen snapshot bewaard en blijft daardoor ook na een nieuwe deploy bereikbaar op dit adres.",
   "deploySnapshotVersion": "Siteversie: {{hash}}",
   "deploySnapshotFailed": "De site is gepubliceerd, maar de versie-snapshot kon niet worden opgeslagen: {{error}}",

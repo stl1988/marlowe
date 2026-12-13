@@ -114,6 +114,8 @@
   "skippedSourceMaps_other": "A fò {{count}} source maps (àwọn ohun èlò debug, kò ṣe pọn dandan lórí ojú-ìwé tó jáde)",
   "uploadReportTitle": "Àwọn olupin Blossom",
   "deploySnapshotTitle": "Àwòrán ẹ̀yà",
+  "snapshotToggleLabel": "Fi àwòrán ẹ̀yà pamọ́",
+  "snapshotToggleDescription": "Ó ń tẹ̀ jáde ìṣẹ̀lẹ̀ kind 5128 àfikún fún ẹ̀yà yìí gan-an, nítorí náà àwọn ẹ̀yà àtẹ́lẹ̀ ṣì wà ní àdírẹ́sì wọn kódà lẹ́yìn tí o bá tún gbé e jáde.",
   "deploySnapshotDescription": "A fi ẹ̀yà yìí pamọ́ gẹ́gẹ́ bí àwòrán tirẹ̀, nítorí náà yóò ṣì wà ní àdírẹ́sì yìí kódà lẹ́yìn tí o bá tún gbé e jáde.",
   "deploySnapshotVersion": "Ẹ̀yà ojú-ìwé: {{hash}}",
   "deploySnapshotFailed": "A gbé ojú-ìwé jáde, ṣùgbọ́n a kò lè fi àwòrán ẹ̀yà pamọ́: {{error}}",

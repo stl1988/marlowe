@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { checkNameAvailable, type NameAvailability } from '@/lib/deploy/NpanelAdapter';
+import { SnapshotToggle } from './SnapshotToggle';
 
 /** How long typing has to stop before the gateway is asked about a name. */
 const AVAILABILITY_DEBOUNCE_MS = 400;
@@ -21,9 +22,14 @@ interface NpanelDeployFormProps {
   savedSubdomain?: string;
   savedSiteTitle?: string;
   savedSiteDescription?: string;
+  /** Whether to also publish a NIP-5A snapshot (kind 5128) of each deploy */
+  publishSnapshot?: boolean;
+  /** Persisted snapshot preference from a previous deployment */
+  savedPublishSnapshot?: boolean;
   onSubdomainChange: (subdomain: string) => void;
   onSiteTitleChange: (title: string) => void;
   onSiteDescriptionChange: (description: string) => void;
+  onPublishSnapshotChange?: (enabled: boolean) => void;
   onValidationChange?: (isValid: boolean) => void;
   /**
    * Open the list of names this gateway is holding for whoever signs in.
@@ -72,9 +78,12 @@ export function NpanelDeployForm({
   savedSubdomain,
   savedSiteTitle,
   savedSiteDescription,
+  publishSnapshot = false,
+  savedPublishSnapshot,
   onSubdomainChange,
   onSiteTitleChange,
   onSiteDescriptionChange,
+  onPublishSnapshotChange,
   onValidationChange,
   onTakeBackSites,
 }: NpanelDeployFormProps) {
@@ -93,10 +102,15 @@ export function NpanelDeployForm({
     onSubdomainChange(savedSubdomain || projectId);
     onSiteTitleChange(savedSiteTitle ?? projectName);
     if (savedSiteDescription) onSiteDescriptionChange(savedSiteDescription);
+    // Restore the snapshot preference so it doesn't have to be re-enabled
+    // on every deploy.
+    if (savedPublishSnapshot && onPublishSnapshotChange) onPublishSnapshotChange(true);
   }, [
     savedSubdomain,
     savedSiteTitle,
     savedSiteDescription,
+    savedPublishSnapshot,
+    onPublishSnapshotChange,
     projectId,
     projectName,
     onSubdomainChange,
@@ -262,6 +276,14 @@ export function NpanelDeployForm({
           rows={3}
         />
       </div>
+
+      {onPublishSnapshotChange && (
+        <SnapshotToggle
+          id="npanel-snapshot"
+          checked={publishSnapshot}
+          onChange={onPublishSnapshotChange}
+        />
+      )}
     </div>
   );
 }

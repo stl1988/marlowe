@@ -104,6 +104,8 @@ interface NpanelFormData {
   subdomain: string;
   siteTitle: string;
   siteDescription: string;
+  /** Publish a NIP-5A snapshot (kind 5128) alongside the manifest. */
+  publishSnapshot: boolean;
 }
 
 interface NsiteFormData {
@@ -202,6 +204,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
             siteTitle: cfg.title ?? '',
             siteDescription: cfg.description ?? '',
             dTag: (!isRoot && cfg.id) ? cfg.id : '',
+            publishSnapshot: false,
           });
           setNsiteShowFullForm(false);
         } else {
@@ -216,6 +219,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     subdomain: projectId,
     siteTitle: projectName || projectId,
     siteDescription: '',
+    publishSnapshot: false,
   });
   const [nsiteForm, setNsiteForm] = useState<NsiteFormData>({
     siteType: 'named',
@@ -304,6 +308,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           siteTitle: npanelForm.siteTitle || undefined,
           siteDescription: npanelForm.siteDescription || undefined,
           sourceUrl,
+          publishSnapshot: npanelForm.publishSnapshot,
         });
       } else if (selectedProvider.type === 'nsite') {
         const nsiteProvider = selectedProvider;
@@ -432,6 +437,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
             subdomain: npanelForm.subdomain.trim() || undefined,
             siteTitle: npanelForm.siteTitle || undefined,
             siteDescription: npanelForm.siteDescription || undefined,
+            publishSnapshot: npanelForm.publishSnapshot || undefined,
           },
         });
       } else if (selectedProvider.type === 'nsite') {
@@ -442,6 +448,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
             siteTitle: nsiteForm.siteTitle || undefined,
             siteDescription: nsiteForm.siteDescription || undefined,
             dTag: nsiteForm.siteType === 'named' ? (nsiteForm.dTag || undefined) : undefined,
+            publishSnapshot: nsiteForm.publishSnapshot || undefined,
           },
         });
 
@@ -657,9 +664,14 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           savedSubdomain={saved?.subdomain}
           savedSiteTitle={saved?.siteTitle}
           savedSiteDescription={saved?.siteDescription}
+          publishSnapshot={npanelForm.publishSnapshot}
+          savedPublishSnapshot={saved?.publishSnapshot}
           onSubdomainChange={handleNpanelSubdomainChange}
           onSiteTitleChange={handleNpanelSiteTitleChange}
           onSiteDescriptionChange={handleNpanelSiteDescriptionChange}
+          onPublishSnapshotChange={(enabled) =>
+            setNpanelForm((prev) => ({ ...prev, publishSnapshot: enabled }))
+          }
           onValidationChange={handleNpanelValidationChange}
           onTakeBackSites={() => setMigratingProvider(npanelProvider)}
         />
@@ -730,6 +742,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
             savedSiteTitle={savedSiteTitle}
             savedSiteDescription={savedSiteDescription}
             publishSnapshot={nsiteForm.publishSnapshot}
+            savedPublishSnapshot={legacy?.publishSnapshot}
             onSiteTypeChange={handleNsiteSiteTypeChange}
             onSiteTitleChange={handleNsiteSiteTitleChange}
             onSiteDescriptionChange={handleNsiteSiteDescriptionChange}

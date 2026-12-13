@@ -128,6 +128,8 @@
   "skippedSourceMaps_other": "{{count}} Source-Maps wurden übersprungen (Debug-Artefakte, auf der veröffentlichten Seite nicht benötigt)",
   "uploadReportTitle": "Blossom-Server",
   "deploySnapshotTitle": "Versions-Snapshot",
+  "snapshotToggleLabel": "Versions-Snapshot behalten",
+  "snapshotToggleDescription": "Veröffentlicht zusätzlich ein kind-5128-Event für genau diese Version. Ältere Versionen bleiben damit auch nach dem nächsten Deploy unter ihrer eigenen Adresse erreichbar.",
   "deploySnapshotDescription": "Diese Version wird als eigener Snapshot gesichert und bleibt damit auch nach dem nächsten Deploy unter dieser Adresse erreichbar.",
   "deploySnapshotVersion": "Site-Version: {{hash}}",
   "deploySnapshotFailed": "Die Site wurde veröffentlicht, aber der Versions-Snapshot konnte nicht gesichert werden: {{error}}",

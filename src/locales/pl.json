@@ -129,6 +129,8 @@
   "skippedSourceMaps_many": "{{count}} map źródłowych zostało pominiętych (artefakty debugowania, niepotrzebne na opublikowanej stronie)",
   "uploadReportTitle": "Serwery Blossom",
   "deploySnapshotTitle": "Migawka wersji",
+  "snapshotToggleLabel": "Zachowaj migawkę wersji",
+  "snapshotToggleDescription": "Publikuje dodatkowe zdarzenie kind 5128 dla dokładnie tej wersji, dzięki czemu starsze wersje pozostają dostępne pod własnym adresem także po kolejnym wdrożeniu.",
   "deploySnapshotDescription": "Ta wersja jest zapisywana jako osobna migawka, więc pozostaje dostępna pod tym adresem także po kolejnym wdrożeniu.",
   "deploySnapshotVersion": "Wersja witryny: {{hash}}",
   "deploySnapshotFailed": "Witryna została opublikowana, ale nie udało się zapisać migawki wersji: {{error}}",

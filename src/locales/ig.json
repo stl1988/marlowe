@@ -114,6 +114,8 @@
   "skippedSourceMaps_other": "A wụfuru {{count}} source maps (ihe debug, adịghị mkpa na saịtị ebiputara)",
   "uploadReportTitle": "Ndị sava Blossom",
   "deploySnapshotTitle": "Foto nke ụdị",
+  "snapshotToggleLabel": "Debe foto nke ụdị",
+  "snapshotToggleDescription": "Na-ewepụta mmemme kind 5128 ọzọ maka kpọmkwem ụdị a, ya mere ụdị ndị gara aga na-anọgide na adreesị ha ọbụna ma e mechaa wepụta ya ọzọ.",
   "deploySnapshotDescription": "A na-echekwa ụdị a dị ka foto nke ya, ya mere ọ na-anọgide na adreesị a ọbụna ma e mechaa wepụta ya ọzọ.",
   "deploySnapshotVersion": "Ụdị saịtị: {{hash}}",
   "deploySnapshotFailed": "E wepụtara saịtị ahụ, mana enweghị ike ichekwa foto nke ụdị: {{error}}",

@@ -114,6 +114,8 @@
   "skippedSourceMaps_other": "An tsallake {{count}} source maps (kayan debug, ba a bukata a shafin da aka wallafa)",
   "uploadReportTitle": "Uwar garken Blossom",
   "deploySnapshotTitle": "Hoton sigar",
+  "snapshotToggleLabel": "Ajiye hoton sigar",
+  "snapshotToggleDescription": "Yana wallafa ƙarin taron kind 5128 don wannan sigar daidai, don haka tsofaffin sigogi suna ci gaba da kasancewa a adireshinsu ko da an sake turawa.",
   "deploySnapshotDescription": "Ana ajiye wannan sigar a matsayin hotonta, don haka za ta ci gaba da kasancewa a wannan adireshin ko da an sake turawa.",
   "deploySnapshotVersion": "Sigar shafi: {{hash}}",
   "deploySnapshotFailed": "An wallafa shafin, amma ba a iya ajiye hoton sigar ba: {{error}}",

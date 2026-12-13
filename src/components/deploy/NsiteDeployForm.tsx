@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Switch } from '@/components/ui/switch';
+import { SnapshotToggle } from './SnapshotToggle';
 
 interface NsiteDeployFormProps {
   /** Human-readable project name — used to default the title */
@@ -19,6 +19,8 @@ interface NsiteDeployFormProps {
   savedNsec?: string;
   /** Whether to also publish a NIP-5A snapshot (kind 5128) of each deploy */
   publishSnapshot?: boolean;
+  /** Persisted snapshot preference from a previous deployment */
+  savedPublishSnapshot?: boolean;
   onSiteTypeChange: (type: 'root' | 'named') => void;
   onSiteTitleChange: (title: string) => void;
   onSiteDescriptionChange: (description: string) => void;
@@ -32,6 +34,7 @@ export function NsiteDeployForm({
   savedSiteDescription,
   savedNsec,
   publishSnapshot = false,
+  savedPublishSnapshot,
   onSiteTypeChange,
   onSiteTitleChange,
   onSiteDescriptionChange,
@@ -48,10 +51,14 @@ export function NsiteDeployForm({
 
     if (savedSiteDescription) onSiteDescriptionChange(savedSiteDescription);
 
+    // Restore the snapshot preference so it doesn't have to be re-enabled on
+    // every deploy.
+    if (savedPublishSnapshot && onPublishSnapshotChange) onPublishSnapshotChange(true);
+
     const initialTitle = savedSiteTitle ?? projectName;
     if (initialTitle !== siteTitle) setSiteTitle(initialTitle);
     onSiteTitleChange(initialTitle);
-  }, [savedSiteDescription, savedSiteTitle, siteTitle, projectName, onSiteDescriptionChange, onSiteTitleChange]);
+  }, [savedSiteDescription, savedSiteTitle, savedPublishSnapshot, siteTitle, projectName, onSiteDescriptionChange, onPublishSnapshotChange, onSiteTitleChange]);
 
   useEffect(() => {
     stableSyncToParent();
@@ -135,22 +142,11 @@ export function NsiteDeployForm({
 
       {/* Version snapshots (NIP-5A kind 5128) */}
       {onPublishSnapshotChange && (
-        <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
-          <div className="space-y-1">
-            <Label htmlFor="nsite-snapshot" className="cursor-pointer">
-              Keep a version snapshot
-            </Label>
-            <p className="text-xs text-muted-foreground">
-              Publishes an additional kind 5128 event for this exact version, so older
-              versions stay reachable by their own address even after you deploy again.
-            </p>
-          </div>
-          <Switch
-            id="nsite-snapshot"
-            checked={publishSnapshot}
-            onCheckedChange={onPublishSnapshotChange}
-          />
-        </div>
+        <SnapshotToggle
+          id="nsite-snapshot"
+          checked={publishSnapshot}
+          onChange={onPublishSnapshotChange}
+        />
       )}
     </div>
   );

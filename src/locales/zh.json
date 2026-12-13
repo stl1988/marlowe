@@ -113,6 +113,8 @@
   "skippedSourceMaps_other": "已跳过 {{count}} 个源映射文件（调试构件，部署的网站不需要）",
   "uploadReportTitle": "Blossom 服务器",
   "deploySnapshotTitle": "版本快照",
+  "snapshotToggleLabel": "保留版本快照",
+  "snapshotToggleDescription": "为这个确切版本额外发布一个 kind 5128 事件，因此即使再次部署，旧版本仍可通过自己的地址访问。",
   "deploySnapshotDescription": "此版本会另存为独立快照，因此即使再次部署，它仍可通过这个地址访问。",
   "deploySnapshotVersion": "站点版本：{{hash}}",
   "deploySnapshotFailed": "站点已发布，但无法保存版本快照：{{error}}",

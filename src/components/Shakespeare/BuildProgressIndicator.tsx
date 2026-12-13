@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Check } from 'lucide-react';
 import { useBuildProgress, type BuildProgressState } from '@/hooks/useBuildProgress';
@@ -28,6 +29,35 @@ export function useBuildPhaseLabel(progress: BuildProgressState | null): string 
 }
 
 /**
+ * Seconds since the build started, counted locally.
+ *
+ * Deliberately a local interval inside this small component rather than a
+ * global heartbeat: the build pipeline dispatches a `buildProgress` window
+ * event per tick, and every subscriber re-renders — including the preview pane.
+ * A ticking interval competing with a large esbuild-wasm run starved the main
+ * thread and made long builds look hung. This only re-renders this one row.
+ */
+function useElapsedSeconds(active: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!active) {
+      setSeconds(0);
+      return;
+    }
+
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      setSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [active]);
+
+  return seconds;
+}
+
+/**
  * Compact live build progress row.
  *
  * Renders the current build phase with a spinner while the in-browser build
@@ -38,6 +68,7 @@ export function useBuildPhaseLabel(progress: BuildProgressState | null): string 
 export function BuildProgressIndicator({ projectId, className }: BuildProgressIndicatorProps) {
   const progress = useBuildProgress(projectId);
   const label = useBuildPhaseLabel(progress);
+  const elapsed = useElapsedSeconds(Boolean(progress?.active));
 
   if (!progress) return null;
 
@@ -59,6 +90,11 @@ export function BuildProgressIndicator({ projectId, className }: BuildProgressIn
         <Loader2 className="h-3.5 w-3.5 flex-shrink-0 animate-spin text-primary" />
       )}
       <span className="font-medium">{label}</span>
+      {!isDone && elapsed >= 5 && (
+        <span className="tabular-nums text-[10px] text-muted-foreground/70">
+          {elapsed}s
+        </span>
+      )}
       {progress.detail && (
         <span className="truncate font-mono text-[10px] text-muted-foreground/80">
           {progress.detail}

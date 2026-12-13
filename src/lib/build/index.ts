@@ -206,7 +206,18 @@ async function bundle(
   options: BuildProjectOptions,
 ): Promise<Record<string, Uint8Array>> {
   const { fs, projectPath, domParser, target = "esnext", esmUrl, onProgress } = options;
+
+  // Announce the build synchronously, before the first `await`. The slowest
+  // part of a cold build is loading and initialising the esbuild-wasm binary
+  // inside getEsbuild(), which can take minutes on a slow connection. Without
+  // this early event the chat shows no progress at all during that window.
+  //
+  // Note: there is deliberately NO interval-driven heartbeat here. A ticking
+  // `setInterval` competing with a 9 MB esbuild-wasm run starves the main
+  // thread and made long builds appear to hang, so progress is reported only at
+  // real phase boundaries.
   onProgress?.({ phase: 'init' });
+
   const esbuild = await getEsbuild();
 
   const indexHtmlText = await fs.readFile(
@@ -539,6 +550,13 @@ export async function buildProject(options: BuildProjectOptions): Promise<{
       }));
     }
   };
+
+  // Announce the build synchronously, before the first `await`. The slowest
+  // part of a cold build is loading and initialising the esbuild-wasm binary
+  // inside bundle(), which can take minutes on a slow connection. Without this
+  // early event the chat shows no progress at all during that window, making a
+  // working build look frozen.
+  reportProgress({ phase: 'init' });
 
   try {
     // Check if index.html exists

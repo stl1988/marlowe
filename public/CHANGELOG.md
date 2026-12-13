@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.25.0] - 2026-12-01
+
+### Added
+- **Version snapshots on every Nostr deploy path**: the "Keep a version snapshot" switch (NIP-5A kind 5128) is now available in the **npanel** deploy form as well as the plain nsite form, via a shared `SnapshotToggle` component. Snapshots only exist where a site manifest is published, so providers without one (Netlify, Vercel, Cloudflare, Deno, Railway) correctly do not show the control.
+- **Snapshot URLs in the deploy result**: the success panel shows the snapshot address (`https://v{snapshotIdB36}.{gateway}`) plus the aggregate site version, for any provider whose adapter returned one. A failed snapshot is reported there without marking the deploy itself as failed.
+- **Snapshot preference is remembered**: the choice is stored in the project's deploy record and restored on the next deploy, so it does not have to be re-enabled every time.
+
+### Fixed
+- **Build appeared to hang on large projects** (regression introduced while adding build-progress heartbeats): a `setInterval` in the build pipeline dispatched a `buildProgress` window event every second. Every subscriber re-rendered — including `PreviewPane` — and that ticking competed with a large esbuild-wasm run, starving the main thread so a 9 MB bundle looked stuck. The global heartbeat is removed; progress is reported at real phase boundaries only, and the elapsed-time counter is now a local interval inside `BuildProgressIndicator` that re-renders just that row.
+- **First build phase was invisible**: the `init` event is now emitted synchronously before the first `await`, so the chat shows "Preparing build…" during the slowest part (loading the esbuild-wasm binary) instead of showing nothing at all.
+
 ## [10.24.0] - 2026-11-29
 
 ### Added
