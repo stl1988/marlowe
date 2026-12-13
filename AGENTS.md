@@ -532,6 +532,18 @@ The changelog page (`src/pages/ChangelogPage.tsx`, route `/changelog`) reads `/C
 - Every user-facing string comes from `changelog*` translation keys present in all 12 locales. Release/commit links point at the project's own GitHub repository.
 - `changelogItemToPlainText()` strips Markdown before the version-change toast shows a plain-text excerpt.
 
+## Upstream Sync Policy (Shakespeare)
+
+Marlowe is a fork of Shakespeare. Upstream features are ported **incrementally and one at a time** from the reference checkout in `/projects/shakespeare-9-22-0` (target version: 9.22.0).
+
+Rules for every port:
+
+1. **Never copy a file wholesale over an existing Marlowe file.** Upstream files must be read, then the feature must be *re-implemented or merged* into Marlowe's version, because Marlowe diverges in many places.
+2. **Marlowe-only features must be preserved**: PayPerQ credits and live balance/session costs, Economy Mode, Reasoning History, build progress in the chat (`useBuildProgress`/`BuildProgressIndicator`), the preview reminder budget, viewport/preview awareness (`src/lib/viewport.ts`), loop guard in `SessionManager`, nsite/npanel deployment, BUD-10 Blossom handling, changelog page, and the 12-language UI.
+3. **One feature per release**, verified with `build_project` before committing, with a changelog entry naming the upstream version it came from.
+4. **Rename storage keys and branding** from `shakespeare:`/`Shakespeare` to `marlowe:`/`Marlowe` where they would otherwise collide.
+5. Candidate ports are tracked by diffing `src/lib`, `src/hooks` and `src/components` against the reference checkout.
+
 ## "Vibed with MKStack"
 
 When building the site for the first time, include "Vibed with MKStack" somewhere in the UI, linked to this URL: https://soapbox.pub/mkstack

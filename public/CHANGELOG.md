@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.22.0] - 2026-11-29
+
+### Added
+- **Chat drafts survive reloads** (ported from Shakespeare 9.22.0): unsent text in the chat composer is saved per project in localStorage (`src/lib/chatDrafts.ts`, keys under `marlowe:chat-draft:<projectId>`), so an accidental reload, a crash or switching to another project no longer loses what you were typing. Attachments are intentionally not persisted. The composer remounts per project (`key={projectId}`) and re-sizes itself to a restored draft, so switching projects loads that project's own draft instead of leaking text across projects.
+
+### Changed
+- **Upstream sync with Shakespeare 9.22.0 started**: this release begins an incremental port of upstream features. Each step is ported in isolation and verified with a build, and Marlowe-only functionality (PayPerQ credits, Economy Mode, Reasoning History, build progress in the chat, preview reminders, viewport awareness, nsite/npanel deploys, BUD-10 handling, the 12-language UI) is never replaced by upstream code.
+
 ## [10.21.1] - 2026-11-29
 
 ### Fixed

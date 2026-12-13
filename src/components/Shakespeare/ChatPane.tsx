@@ -1130,6 +1130,8 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
       <BuildProgressIndicator projectId={projectId} className="border-t px-4 py-2" />
 
       <ChatInput
+        key={projectId}
+        projectId={projectId}
         isLoading={isLoading}
         isConfigured={isConfigured}
         isLoadingSettings={isLoadingSettings}
