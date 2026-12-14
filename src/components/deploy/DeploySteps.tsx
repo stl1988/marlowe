@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Rocket, ExternalLink, AlertCircle, Settings, Cloud, Check, TriangleAlert } from 'lucide-react';
 import { ExternalFavicon } from '@/components/ExternalFavicon';
@@ -29,7 +29,7 @@ import { CloudflareDeployForm } from '@/components/deploy/CloudflareDeployForm';
 import { DenoDeployForm } from '@/components/deploy/DenoDeployForm';
 import { RailwayDeployForm } from '@/components/deploy/RailwayDeployForm';
 import { cn } from '@/lib/utils';
-import { DeployAdapter } from '@/lib/deploy/types';
+import { DeployAdapter, type DeployResult } from '@/lib/deploy/types';
 import { NpanelAdapter } from '@/lib/deploy/NpanelAdapter';
 import { NsiteAdapter } from '@/lib/deploy/NsiteAdapter';
 import { NetlifyAdapter } from '@/lib/deploy/NetlifyAdapter';
@@ -38,6 +38,7 @@ import { CloudflareAdapter } from '@/lib/deploy/CloudflareAdapter';
 import { DenoDeployAdapter } from '@/lib/deploy/DenoDeployAdapter';
 import { RailwayAdapter } from '@/lib/deploy/RailwayAdapter';
 import { readNsiteVfsConfig, writeNsiteVfsConfig } from '@/lib/nsiteConfig';
+import { DEFAULT_SNAPSHOT_GATEWAY } from '@/lib/utils/nsite';
 import type { NsiteVfsConfig } from '@/lib/nsiteConfig';
 import { projectNameToDTag } from '@/lib/utils/nsite';
 
@@ -106,6 +107,8 @@ interface NpanelFormData {
   siteDescription: string;
   /** Publish a NIP-5A snapshot (kind 5128) alongside the manifest. */
   publishSnapshot: boolean;
+  /** Publish only the snapshot, without republishing the site. */
+  snapshotOnly: boolean;
 }
 
 interface NsiteFormData {
@@ -115,6 +118,8 @@ interface NsiteFormData {
   dTag: string;
   /** Publish a NIP-5A snapshot (kind 5128) alongside the manifest. */
   publishSnapshot: boolean;
+  /** Publish only the snapshot, without republishing the site. */
+  snapshotOnly: boolean;
 }
 
 interface NetlifyFormData {
@@ -157,7 +162,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
 
   const [selectedProviderId, setSelectedProviderId] = useState<string>('');
   const [isDeploying, setIsDeploying] = useState(false);
-  const [deployResult, setDeployResult] = useState<{ url: string } | null>(null);
+  const [deployResult, setDeployResult] = useState<DeployResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isNpanelFormValid, setIsNpanelFormValid] = useState(true);
   /**
@@ -220,6 +225,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     siteTitle: projectName || projectId,
     siteDescription: '',
     publishSnapshot: false,
+    snapshotOnly: false,
   });
   const [nsiteForm, setNsiteForm] = useState<NsiteFormData>({
     siteType: 'named',
@@ -227,6 +233,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     siteDescription: '',
     dTag: '',
     publishSnapshot: false,
+    snapshotOnly: false,
   });
   const [netlifyForm, setNetlifyForm] = useState<NetlifyFormData>({
     siteId: '',
@@ -266,6 +273,19 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
 
   const selectedProvider = settings.providers.find(p => p.id === selectedProviderId);
 
+  /**
+   * The gateway snapshot links should point at.
+   *
+   * Snapshots are served by any nsite gateway at `v{snapshotId}.{gateway}`, so
+   * the host is a choice rather than part of the snapshot. Prefer the gateway
+   * the user configured for plain nsite deploys, so a site and its snapshots
+   * sit on the same host; fall back to the neutral public gateway.
+   */
+  const nsiteSnapshotGateway = useMemo(() => {
+    const configured = settings.providers.find(p => p.type === 'nsite');
+    return configured?.gateway || DEFAULT_SNAPSHOT_GATEWAY;
+  }, [settings.providers]);
+
   const handleDeploy = async () => {
     if (!selectedProvider) return;
 
@@ -303,12 +323,19 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           // The gateway serves the site, so it is also the gateway whose URL the
           // underlying nsite deploy reports.
           gateway: npanelProvider.domain,
+          // ...but not where snapshots are linked: this domain serves claimed
+          // hostnames, and nothing answers `v{snapshotId}.{domain}`. Snapshots
+          // are ordinary nsite events, so they are linked on a real nsite
+          // gateway — the configured one if there is one, else the neutral
+          // default.
+          snapshotGateway: nsiteSnapshotGateway,
           relayUrls: npanelProvider.relayUrls,
           blossomServers: npanelProvider.blossomServers,
           siteTitle: npanelForm.siteTitle || undefined,
           siteDescription: npanelForm.siteDescription || undefined,
           sourceUrl,
           publishSnapshot: npanelForm.publishSnapshot,
+          snapshotOnly: npanelForm.snapshotOnly,
         });
       } else if (selectedProvider.type === 'nsite') {
         const nsiteProvider = selectedProvider;
@@ -334,6 +361,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           // Root site: no siteIdentifier → kind 15128; Named site: pass dTag → kind 35128
           siteIdentifier: nsiteForm.siteType === 'named' ? (nsiteForm.dTag || undefined) : undefined,
           publishSnapshot: nsiteForm.publishSnapshot,
+          snapshotOnly: nsiteForm.snapshotOnly,
         });
       } else if (selectedProvider.type === 'netlify') {
         const netlifyProvider = selectedProvider;
@@ -665,12 +693,21 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           savedSiteTitle={saved?.siteTitle}
           savedSiteDescription={saved?.siteDescription}
           publishSnapshot={npanelForm.publishSnapshot}
+          snapshotOnly={npanelForm.snapshotOnly}
           savedPublishSnapshot={saved?.publishSnapshot}
           onSubdomainChange={handleNpanelSubdomainChange}
           onSiteTitleChange={handleNpanelSiteTitleChange}
           onSiteDescriptionChange={handleNpanelSiteDescriptionChange}
           onPublishSnapshotChange={(enabled) =>
-            setNpanelForm((prev) => ({ ...prev, publishSnapshot: enabled }))
+            setNpanelForm((prev) => ({
+              ...prev,
+              publishSnapshot: enabled,
+              // Snapshot-only has no meaning without a snapshot to begin with.
+              snapshotOnly: enabled ? prev.snapshotOnly : false,
+            }))
+          }
+          onSnapshotOnlyChange={(enabled) =>
+            setNpanelForm((prev) => ({ ...prev, snapshotOnly: enabled }))
           }
           onValidationChange={handleNpanelValidationChange}
           onTakeBackSites={() => setMigratingProvider(npanelProvider)}
@@ -742,12 +779,21 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
             savedSiteTitle={savedSiteTitle}
             savedSiteDescription={savedSiteDescription}
             publishSnapshot={nsiteForm.publishSnapshot}
+            snapshotOnly={nsiteForm.snapshotOnly}
             savedPublishSnapshot={legacy?.publishSnapshot}
             onSiteTypeChange={handleNsiteSiteTypeChange}
             onSiteTitleChange={handleNsiteSiteTitleChange}
             onSiteDescriptionChange={handleNsiteSiteDescriptionChange}
             onPublishSnapshotChange={(enabled) =>
-              setNsiteForm((prev) => ({ ...prev, publishSnapshot: enabled }))
+              setNsiteForm((prev) => ({
+                ...prev,
+                publishSnapshot: enabled,
+                // Snapshot-only has no meaning without a snapshot to begin with.
+                snapshotOnly: enabled ? prev.snapshotOnly : false,
+              }))
+            }
+            onSnapshotOnlyChange={(enabled) =>
+              setNsiteForm((prev) => ({ ...prev, snapshotOnly: enabled }))
             }
           />
           {nsiteVfsConfig && (
@@ -877,12 +923,14 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           <Alert>
             <Rocket className="h-4 w-4" />
             <AlertDescription>
-              Your project has been successfully deployed!
+              {deployResult.metadata?.snapshotOnly === true
+                ? t('deploySnapshotOnlySuccess')
+                : t('deploySuccess')}
             </AlertDescription>
           </Alert>
 
           <div className="space-y-2">
-            <Label>Deployed URL</Label>
+            <Label>{t('deployedUrl')}</Label>
             <div className="flex gap-2">
               <Input
                 value={deployResult.url}

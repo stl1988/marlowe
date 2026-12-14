@@ -352,6 +352,12 @@ export class NsiteAdapter implements DeployAdapter {
   private nostr: NsiteDeployConfig['nostr'];
   private signer: NostrSigner;
   private gateway: string;
+  /**
+   * Where a published snapshot is linked. Separate from {@link gateway} because
+   * a gateway-backed deploy serves its site under a claimed name and has no
+   * `v{snapshotId}` host, so the snapshot must point at a real nsite gateway.
+   */
+  private snapshotGateway: string;
   private relayUrls: string[];
   private blossomServers: string[];
   private siteTitle?: string;
@@ -359,12 +365,14 @@ export class NsiteAdapter implements DeployAdapter {
   private sourceUrl?: string;
   private siteIdentifier?: string;
   private publishSnapshot: boolean;
+  private snapshotOnly: boolean;
 
   constructor(config: NsiteDeployConfig) {
     this.fs = config.fs;
     this.nostr = config.nostr;
     this.signer = config.signer;
     this.gateway = config.gateway;
+    this.snapshotGateway = config.snapshotGateway || config.gateway;
     this.relayUrls = config.relayUrls;
     this.blossomServers = config.blossomServers;
     this.siteTitle = config.siteTitle;
@@ -372,6 +380,7 @@ export class NsiteAdapter implements DeployAdapter {
     this.sourceUrl = config.sourceUrl;
     this.siteIdentifier = config.siteIdentifier;
     this.publishSnapshot = config.publishSnapshot ?? false;
+    this.snapshotOnly = config.snapshotOnly ?? false;
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
@@ -407,6 +416,15 @@ export class NsiteAdapter implements DeployAdapter {
 
     if (files.length === 0) {
       throw new Error('No deployable files found in dist directory (only source maps).');
+    }
+
+    // ── Snapshot-only: record this version without redeploying ────────────────
+    // A snapshot describes files that are already on Blossom servers and a
+    // manifest that is already published, so nothing has to be uploaded or
+    // re-signed for the site itself. This is what lets a version be preserved
+    // on its own, without a full deploy.
+    if (this.snapshotOnly) {
+      return this.publishOnlySnapshot({ projectPath, files, skippedFiles });
     }
 
     // ── Step 2: Pre-sign batched BUD-02 auth tokens ───────────────────────────
@@ -559,7 +577,7 @@ export class NsiteAdapter implements DeployAdapter {
       | undefined;
     let snapshotError: string | undefined;
 
-    if (this.publishSnapshot) {
+    if (this.publishSnapshot || this.snapshotOnly) {
       const snapshotTags: string[][] = [
         ['a', siteCoordinate({ pubkey, siteIdentifier: this.siteIdentifier })],
       ];
@@ -589,7 +607,10 @@ export class NsiteAdapter implements DeployAdapter {
 
         snapshot = {
           eventId: snapshotEvent.id,
-          url: buildNsiteSnapshotUrl({ snapshotEventId: snapshotEvent.id, gateway: this.gateway }),
+          url: buildNsiteSnapshotUrl({
+            snapshotEventId: snapshotEvent.id,
+            gateway: this.snapshotGateway,
+          }),
           aggregateHash,
           publishedTo: snapshotPublish.accepted,
         };
@@ -685,5 +706,97 @@ export class NsiteAdapter implements DeployAdapter {
         files.push({ path: absolutePath, data, sha256, contentType });
       }
     }
+  }
+
+  /**
+   * Publish a snapshot of the current dist/ without deploying the site.
+   *
+   * Everything a snapshot records — the `path` tags, the aggregate hash, the
+   * server and relay hints — is derived from the files themselves, so this needs
+   * no uploads and no manifest event. The site must already be deployed for the
+   * snapshot to resolve; that is checked here rather than assumed.
+   */
+  private async publishOnlySnapshot(options: {
+    projectPath: string;
+    files: FileEntry[];
+    skippedFiles: string[];
+  }): Promise<DeployResult> {
+    const { files, skippedFiles } = options;
+
+    const pubkey = await this.signer.getPublicKey();
+    const npub = nip19.npubEncode(pubkey);
+
+    const pathTags: string[][] = files.map(f => ['path', f.path, f.sha256]);
+
+    // Same SPA fallback rule as a full deploy, so the aggregate hash of a
+    // snapshot matches the manifest of the build it captures.
+    const indexFile = files.find(f => f.path === '/index.html');
+    if (indexFile && !files.some(f => f.path === '/404.html')) {
+      pathTags.push(['path', '/404.html', indexFile.sha256]);
+    }
+
+    const serverBases = this.blossomServers.map(s => s.replace(/\/$/, ''));
+    const serverTags: string[][] = serverBases.map(url => ['server', url]);
+    const relayTags: string[][] = this.relayUrls.map(url => ['relay', url]);
+    const aggregateHash = await computeAggregateHash(pathTags);
+
+    const snapshotTags: string[][] = [
+      ['a', siteCoordinate({ pubkey, siteIdentifier: this.siteIdentifier })],
+      ...pathTags,
+      ['x', aggregateHash, 'aggregate'],
+      ...serverTags,
+      ...relayTags,
+    ];
+
+    if (this.siteTitle) snapshotTags.push(['title', this.siteTitle]);
+    if (this.siteDescription) snapshotTags.push(['description', this.siteDescription]);
+    if (this.sourceUrl) snapshotTags.push(['source', this.sourceUrl]);
+
+    const snapshotTemplate = {
+      kind: NSITE_SNAPSHOT_KIND,
+      content: '',
+      created_at: Math.floor(Date.now() / 1000),
+      tags: snapshotTags,
+    };
+
+    let snapshotEvent: NostrEvent;
+    try {
+      snapshotEvent = await signEventWithRetry(this.signer, snapshotTemplate);
+    } catch (error) {
+      throw new Error(describeSigningFailure(error, snapshotTemplate, files.length));
+    }
+
+    const published = await publishToRelays(this.nostr, snapshotEvent, this.relayUrls);
+
+    const siteUrl = buildNsiteUrl({
+      pubkeyHex: pubkey,
+      npub,
+      gateway: this.gateway,
+      siteIdentifier: this.siteIdentifier,
+    });
+
+    return {
+      // The site itself is unchanged, so the deploy result still points at it.
+      url: siteUrl,
+      metadata: {
+        pubkey,
+        npub,
+        provider: 'nsite',
+        snapshotOnly: true,
+        siteIdentifier: this.siteIdentifier,
+        canonicalUrl: siteUrl,
+        filesPublished: files.length,
+        skippedFiles,
+        snapshot: {
+          eventId: snapshotEvent.id,
+          url: buildNsiteSnapshotUrl({
+            snapshotEventId: snapshotEvent.id,
+            gateway: this.snapshotGateway,
+          }),
+          aggregateHash,
+          publishedTo: published.accepted,
+        },
+      },
+    };
   }
 }

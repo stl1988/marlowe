@@ -2,6 +2,7 @@ import type { NostrSigner } from '@nostrify/nostrify';
 import type { DeployAdapter, DeployOptions, DeployResult, NpanelDeployConfig } from './types';
 import { NsiteAdapter } from './NsiteAdapter';
 import { NPANEL_TIMEOUT_MS, npanelError, npanelRequest } from './npanelApi';
+import { DEFAULT_SNAPSHOT_GATEWAY } from '../utils/nsite';
 
 /** nsite named-site kind. An npanel host always points at one of these. */
 const NAMED_SITE_KIND = 35128;
@@ -98,7 +99,17 @@ export class NpanelAdapter implements DeployAdapter {
 
     // The identifier is the subdomain, so a site's name and its address agree
     // and a second gateway asked to serve it lands on the same name.
-    this.nsite = new NsiteAdapter({ ...config, siteIdentifier: config.subdomain });
+    //
+    // The snapshot gateway is deliberately *not* this gateway's domain: sites
+    // are served here under a claimed hostname, and nothing answers
+    // `v{snapshotId}.<domain>`. A snapshot is an ordinary nsite event, so it is
+    // linked on a real nsite gateway instead — passed in by the caller, since
+    // only it knows which gateways the user's configuration mentions.
+    this.nsite = new NsiteAdapter({
+      ...config,
+      siteIdentifier: config.subdomain,
+      snapshotGateway: config.snapshotGateway || DEFAULT_SNAPSHOT_GATEWAY,
+    });
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {

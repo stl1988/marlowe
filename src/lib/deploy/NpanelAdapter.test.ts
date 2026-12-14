@@ -300,3 +300,43 @@ describe('checkNameAvailable, for a name held for its previous owner', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('NpanelAdapter snapshot gateway', () => {
+  /**
+   * The underlying nsite adapter's configuration, which is where the snapshot
+   * host is decided.
+   */
+  function nsiteConfigOf(adapter: NpanelAdapter): Record<string, unknown> {
+    return (adapter as unknown as { nsite: Record<string, unknown> }).nsite;
+  }
+
+  function build(snapshotGateway?: string): NpanelAdapter {
+    return new NpanelAdapter({
+      fs: {} as JSRuntimeFS,
+      nostr: {} as never,
+      signer,
+      dashboardHost: DASHBOARD_HOST,
+      domain: DOMAIN,
+      subdomain: 'mysite',
+      gateway: DOMAIN,
+      snapshotGateway,
+      relayUrls: [],
+      blossomServers: [],
+    });
+  }
+
+  it('never links a snapshot on the gateway domain', () => {
+    // Sites are served here under a claimed hostname; nothing answers
+    // `v{snapshotId}.{domain}`, so a snapshot linked there would be a dead URL.
+    const config = nsiteConfigOf(build());
+
+    expect(config.snapshotGateway).toBe('nsite.lol');
+    expect(config.snapshotGateway).not.toBe(DOMAIN);
+  });
+
+  it('uses the snapshot gateway it was given', () => {
+    const config = nsiteConfigOf(build('my-snapshots.example'));
+
+    expect(config.snapshotGateway).toBe('my-snapshots.example');
+  });
+});

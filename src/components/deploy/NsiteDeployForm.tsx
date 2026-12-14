@@ -19,12 +19,15 @@ interface NsiteDeployFormProps {
   savedNsec?: string;
   /** Whether to also publish a NIP-5A snapshot (kind 5128) of each deploy */
   publishSnapshot?: boolean;
+  /** Record this version as a snapshot without redeploying the site */
+  snapshotOnly?: boolean;
   /** Persisted snapshot preference from a previous deployment */
   savedPublishSnapshot?: boolean;
   onSiteTypeChange: (type: 'root' | 'named') => void;
   onSiteTitleChange: (title: string) => void;
   onSiteDescriptionChange: (description: string) => void;
   onPublishSnapshotChange?: (enabled: boolean) => void;
+  onSnapshotOnlyChange?: (enabled: boolean) => void;
 }
 
 export function NsiteDeployForm({
@@ -34,11 +37,13 @@ export function NsiteDeployForm({
   savedSiteDescription,
   savedNsec,
   publishSnapshot = false,
+  snapshotOnly = false,
   savedPublishSnapshot,
   onSiteTypeChange,
   onSiteTitleChange,
   onSiteDescriptionChange,
   onPublishSnapshotChange,
+  onSnapshotOnlyChange,
 }: NsiteDeployFormProps) {
   const [siteTitle, setSiteTitle] = useState(savedSiteTitle ?? projectName);
   const [siteDescription, setSiteDescription] = useState(savedSiteDescription ?? '');
@@ -146,6 +151,9 @@ export function NsiteDeployForm({
           id="nsite-snapshot"
           checked={publishSnapshot}
           onChange={onPublishSnapshotChange}
+          snapshotOnly={snapshotOnly}
+          onSnapshotOnlyChange={onSnapshotOnlyChange}
+          snapshotOnlyId="nsite-snapshot-only"
         />
       )}
     </div>

@@ -32,12 +32,19 @@ export const DEFAULT_NPANEL_PROVIDER: NpanelProvider = {
   blossomServers: DEFAULT_BLOSSOM_SERVERS,
 };
 
-/** Plain nsite, for publishing without any gateway holding a name for you. */
+/**
+ * Plain nsite, for publishing without any gateway holding a name for you.
+ *
+ * The gateway is the neutral public nsite one. `shakespeare.to` used to be the
+ * default, but it is a gateway that primarily exists to hold names for sites,
+ * and the neutral `nsite.lol` is the honest default for a plain nsite deploy —
+ * it is also where snapshot links point (see `DEFAULT_SNAPSHOT_GATEWAY`).
+ */
 export const DEFAULT_NSITE_PROVIDER: NsiteProvider = {
   id: 'nsite',
   name: 'nsite',
   type: 'nsite',
-  gateway: 'shakespeare.to',
+  gateway: 'nsite.lol',
   relayUrls: DEFAULT_RELAYS,
   blossomServers: DEFAULT_BLOSSOM_SERVERS,
 };
@@ -60,6 +67,19 @@ export function migrateDeployProvider(provider: unknown): unknown {
   if (typeof provider !== 'object' || provider === null) return provider;
 
   const candidate = provider as Record<string, unknown>;
+
+  if (candidate.type === 'nsite') {
+    // `shakespeare.to` was the default gateway for plain nsite deploys before
+    // snapshots existed. Snapshots live on a neutral nsite gateway, and a site
+    // and its snapshots are easier to compare when both are served by the same
+    // host, so move untouched defaults over. A gateway the user chose — any
+    // value other than the old default — is left exactly as it is.
+    if (candidate.gateway === 'shakespeare.to') {
+      return { ...candidate, gateway: DEFAULT_NSITE_PROVIDER.gateway };
+    }
+    return provider;
+  }
+
   if (candidate.type !== 'shakespeare') return provider;
 
   const host = typeof candidate.host === 'string' && candidate.host ? candidate.host : 'shakespeare.wtf';

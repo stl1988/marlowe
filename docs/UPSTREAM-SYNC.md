@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.26.0)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.27.0)
 
 ## Die Regeln
 
@@ -93,3 +93,27 @@ Prüfung gegen die Upstream-Historie als deutlich größer erkannt:
   die Marlowe-Pfade verwenden.
 - Vor jedem Port: `cd /projects/shakespeare-9-22-0 && git log --oneline` — der
   Checkout hat Historie, also lässt sich der exakte Commit finden statt zu raten.
+- **Build-Fehler zuerst als Typfehler lesen.** In 10.26.0 sah ein fehlender
+  React-Import (`React.PointerEvent` ohne React-Import) wie ein „Build hängt"
+  aus, obwohl die Pipeline unberührt war. Erste Frage bei einem stummen oder
+  fehlschlagenden Build: welche Datei wurde gerade angefasst? Nicht: hängt es?
+  Neue Typreferenzen deshalb per `grep` prüfen, bevor gebaut wird.
+
+## Nicht-Upstream-Arbeit (Marlowe-eigen)
+
+Änderungen, die nichts mit dem 9.22.0-Port zu tun haben, aber die
+Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
+
+- **`snapshotGateway` ≠ `gateway`** (10.27.0): Snapshots werden auf einem
+  echten nsite-Gateway verlinkt, nie auf der Domain eines Name-Gateways.
+  Bei npanel-Deploys ist `gateway` die Gateway-Domain (`shakespeare.wtf`), die
+  keine `v{snapshotId}`-Subdomains beantwortet. `NpanelAdapter` setzt deshalb
+  explizit `DEFAULT_SNAPSHOT_GATEWAY` (`nsite.lol`), sofern nichts anderes
+  konfiguriert ist. Ein Test hält das fest.
+- **`snapshotOnly`** (10.27.0): Snapshot ohne Redeploy über
+  `NsiteAdapter.publishOnlySnapshot()` — kein Upload, kein neues Manifest.
+- **`DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol'`** und
+  `DEFAULT_NSITE_PROVIDER.gateway = 'nsite.lol'`; `migrateDeployProvider()`
+  zieht einen unveränderten `shakespeare.to`-Default mit und lässt eine
+  bewusst gewählte Gateway-Adresse in Ruhe.
+

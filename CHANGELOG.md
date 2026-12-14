@@ -1,5 +1,19 @@
 # Changelog
 
+## [10.27.0] - 2026-12-14
+
+### Added
+- **Snapshot-only deploys**: a new "Snapshot only" switch (shown once "Keep a version snapshot" is on) records the current build as a NIP-5A kind 5128 snapshot **without** redeploying the site — no file uploads, no new manifest event, one signer round-trip. `NsiteAdapter.publishOnlySnapshot()` derives everything a snapshot needs (path tags, aggregate hash, server and relay hints, SPA fallback) from `dist/`, so the recorded version matches the manifest of the build it captures. The deploy result says "Version snapshot saved. The site itself was not redeployed." and still points at the live site.
+- **`snapshotGateway`**: snapshots are now linked on a gateway chosen independently of the domain the site is served under. `NsiteDeployConfig.snapshotGateway` defaults to `gateway` (right for a plain nsite), while `NpanelDeployConfig` sets it explicitly.
+
+### Changed
+- **The default nsite gateway is now `nsite.lol`** instead of `shakespeare.to`, in the provider preset and in both provider dialogs. A new `DEFAULT_SNAPSHOT_GATEWAY` constant in `src/lib/utils/nsite.ts` is the single source of truth, and `migrateDeployProvider()` moves an *untouched* `shakespeare.to` default over to it while leaving a gateway the user chose alone.
+- **`SnapshotToggle` grew a nested snapshot-only switch**, shared by the nsite and npanel deploy forms (with distinct element ids so both can be mounted without collision). Turning the snapshot off also clears snapshot-only, since it has no meaning on its own.
+
+### Fixed
+- **Snapshot URLs pointed at a dead host on gateway deploys**: a snapshot was linked on `v{snapshotId}.{gateway}`, and for npanel deploys `gateway` was the gateway's own domain (e.g. `shakespeare.wtf`). That host serves claimed hostnames and knows nothing about `v…` subdomains, so every snapshot link from a shakespeare.wtf deploy was broken. Snapshots are ordinary nsite events, so they are now linked on the configured nsite gateway (falling back to `nsite.lol`). A regression test asserts the snapshot gateway is never the npanel domain.
+- **`deployResult` was typed too narrowly** in `DeploySteps` (`{ url: string }`) while the render code read `metadata`, so the snapshot, skipped-file, server-report and snapshot-error panels were reached through an unsound type. It is now a real `DeployResult`.
+
 ## [10.26.0] - 2026-12-14
 
 ### Added

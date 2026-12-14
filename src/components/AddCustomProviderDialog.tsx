@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check } from 'lucide-react';
 import { UrlListEditor } from '@/components/UrlListEditor';
+import { DEFAULT_SNAPSHOT_GATEWAY } from '@/lib/utils/nsite';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
@@ -87,7 +88,7 @@ export function AddCustomProviderDialog({
       provider = {
         type: 'nsite',
         name: customName.trim(),
-        gateway: customGateway.trim() || 'shakespeare.to',
+        gateway: customGateway.trim() || DEFAULT_SNAPSHOT_GATEWAY,
         relayUrls: customRelayUrls.length > 0 ? customRelayUrls : ['wss://relay.ditto.pub'],
         blossomServers: customBlossomServers.length > 0 ? customBlossomServers : ['https://blossom.ditto.pub/', 'https://blossom.dreamith.to/'],
       };
@@ -298,7 +299,7 @@ export function AddCustomProviderDialog({
                     <Label htmlFor="custom-gateway">Gateway</Label>
                     <Input
                       id="custom-gateway"
-                       placeholder="shakespeare.to"
+                      placeholder={DEFAULT_SNAPSHOT_GATEWAY}
                       value={customGateway}
                       onChange={(e) => setCustomGateway(e.target.value)}
                     />

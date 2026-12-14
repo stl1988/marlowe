@@ -24,12 +24,15 @@ interface NpanelDeployFormProps {
   savedSiteDescription?: string;
   /** Whether to also publish a NIP-5A snapshot (kind 5128) of each deploy */
   publishSnapshot?: boolean;
+  /** Record this version as a snapshot without redeploying the site */
+  snapshotOnly?: boolean;
   /** Persisted snapshot preference from a previous deployment */
   savedPublishSnapshot?: boolean;
   onSubdomainChange: (subdomain: string) => void;
   onSiteTitleChange: (title: string) => void;
   onSiteDescriptionChange: (description: string) => void;
   onPublishSnapshotChange?: (enabled: boolean) => void;
+  onSnapshotOnlyChange?: (enabled: boolean) => void;
   onValidationChange?: (isValid: boolean) => void;
   /**
    * Open the list of names this gateway is holding for whoever signs in.
@@ -79,11 +82,13 @@ export function NpanelDeployForm({
   savedSiteTitle,
   savedSiteDescription,
   publishSnapshot = false,
+  snapshotOnly = false,
   savedPublishSnapshot,
   onSubdomainChange,
   onSiteTitleChange,
   onSiteDescriptionChange,
   onPublishSnapshotChange,
+  onSnapshotOnlyChange,
   onValidationChange,
   onTakeBackSites,
 }: NpanelDeployFormProps) {
@@ -282,6 +287,9 @@ export function NpanelDeployForm({
           id="npanel-snapshot"
           checked={publishSnapshot}
           onChange={onPublishSnapshotChange}
+          snapshotOnly={snapshotOnly}
+          onSnapshotOnlyChange={onSnapshotOnlyChange}
+          snapshotOnlyId="npanel-snapshot-only"
         />
       )}
     </div>

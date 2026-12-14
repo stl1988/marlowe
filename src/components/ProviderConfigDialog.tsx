@@ -15,6 +15,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import type { DeployProvider } from '@/contexts/DeploySettingsContext';
+import { DEFAULT_SNAPSHOT_GATEWAY } from '@/lib/utils/nsite';
 import type { PresetDeployProvider } from '@/lib/deploy/types';
 import { ExternalFavicon } from '@/components/ExternalFavicon';
 import { UrlListEditor } from '@/components/UrlListEditor';
@@ -168,7 +169,7 @@ export function ProviderConfigDialog({
                 </Label>
                 <Input
                   id="provider-gateway"
-                   placeholder="shakespeare.to"
+                   placeholder={DEFAULT_SNAPSHOT_GATEWAY}
                   value={localProvider.gateway || ''}
                   onChange={(e) => setLocalProvider({ ...localProvider, gateway: e.target.value })}
                 />

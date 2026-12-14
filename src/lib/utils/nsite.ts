@@ -11,6 +11,17 @@ export const NSITE_NAMED_SITE_KIND = 35128;
 /** Manifest snapshot kind — a regular event capturing one site version. */
 export const NSITE_SNAPSHOT_KIND = 5128;
 
+/**
+ * The gateway snapshots are linked on when nothing else is configured.
+ *
+ * Snapshots are ordinary nsite events (kind 5128) that any nsite gateway can
+ * serve at `v{snapshotId}.{gateway}`. `nsite.lol` is the neutral public one:
+ * linking a snapshot on a gateway that merely *holds a name* for you (e.g.
+ * `shakespeare.wtf`) would produce a dead URL, because that host serves a
+ * claimed hostname, not `v…` subdomains.
+ */
+export const DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol';
+
 /** Max length of a valid nsite dTag — must fit as a DNS label component */
 const DTAG_MAX_LENGTH = 13;
 

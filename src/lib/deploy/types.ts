@@ -44,6 +44,19 @@ export interface NsiteDeployConfig {
   /** Nostr signer for the logged-in user — used to sign auth events and the manifest */
   signer: NostrSigner;
   gateway: string;
+  /**
+   * The gateway whose domain a published snapshot is linked on.
+   *
+   * Snapshots are plain nsite events served by any nsite gateway, so the host
+   * in the link is a *choice*, not a property of the snapshot. Defaults to
+   * {@link gateway}, which is right for a plain nsite deploy.
+   *
+   * A gateway-backed deploy (npanel) must set this explicitly: its own domain
+   * (e.g. `shakespeare.wtf`) serves the site under a claimed name and knows
+   * nothing about `v{snapshotId}` subdomains, so linking a snapshot there would
+   * produce a dead URL.
+   */
+  snapshotGateway?: string;
   relayUrls: string[];
   blossomServers: string[];
   /** Optional site title included as a ["title", ...] tag in the manifest */
@@ -64,6 +77,18 @@ export interface NsiteDeployConfig {
    * it costs one extra event per deploy.
    */
   publishSnapshot?: boolean;
+  /**
+   * Publish *only* the snapshot, without republishing the manifest.
+   *
+   * A snapshot captures a site version that is already live, so this reuses the
+   * current `<project>/dist` and records it as a new kind 5128 event. It exists
+   * so a version can be preserved without a full deploy — no re-upload, no new
+   * manifest event, and no signer round-trip for the manifest itself.
+   *
+   * Requires {@link publishSnapshot} to have a point; the adapter treats this
+   * flag as implying one.
+   */
+  snapshotOnly?: boolean;
 }
 
 /**

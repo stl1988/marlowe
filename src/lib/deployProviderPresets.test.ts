@@ -40,6 +40,34 @@ describe('migrateDeployProvider', () => {
     expect(migrateDeployProvider(netlify)).toBe(netlify);
   });
 
+  it('moves an untouched nsite default off the old gateway', () => {
+    // `shakespeare.to` was the default before snapshots existed; snapshots are
+    // linked on the neutral gateway, so an untouched default follows along.
+    const migrated = migrateDeployProvider({
+      id: 'nsite',
+      name: 'nsite',
+      type: 'nsite',
+      gateway: 'shakespeare.to',
+      relayUrls: [],
+      blossomServers: [],
+    });
+
+    expect(migrated).toMatchObject({ gateway: 'nsite.lol' });
+  });
+
+  it('keeps a gateway the user chose', () => {
+    const chosen = {
+      id: 'nsite',
+      name: 'Mine',
+      type: 'nsite',
+      gateway: 'my-own-gateway.example',
+      relayUrls: [],
+      blossomServers: [],
+    };
+
+    expect(migrateDeployProvider(chosen)).toBe(chosen);
+  });
+
   it('passes through anything that is not a provider at all', () => {
     // It runs over whatever is in the file, which may be nothing of the sort.
     expect(migrateDeployProvider(null)).toBe(null);
