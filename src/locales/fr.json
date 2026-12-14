@@ -648,5 +648,7 @@
   "sendReasoningOn": "Historique de raisonnement : ACTIVÉ",
   "sendReasoningOff": "Historique de raisonnement : DÉSACTIVÉ",
   "sendReasoningOnHint": "Les raisonnements de l'IA sont renvoyés à chaque requête. Cela coûte plus de jetons en entrée, mais certaines combinaisons fournisseur/modèle conservent mieux le contexte (et le cache) ainsi.",
-  "sendReasoningOffHint": "Les raisonnements sont affichés mais ne sont pas renvoyés au fournisseur — cela économise des jetons d'entrée à chaque requête."
+  "sendReasoningOffHint": "Les raisonnements sont affichés mais ne sont pas renvoyés au fournisseur — cela économise des jetons d'entrée à chaque requête.",
+  "copy": "Copier",
+  "copied": "Copié"
 }

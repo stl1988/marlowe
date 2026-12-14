@@ -11,6 +11,7 @@ import type { WebLNProvider } from 'webln';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
+import { assertInvoiceAmount } from '@/lib/bolt11';
 
 export function useZaps(
   target: Event | Event[],
@@ -193,7 +194,6 @@ export function useZaps(
       }
 
       const zapAmount = amount * 1000; // convert to millisats
-
       const writeRelays = config.relayMetadata.relays
         .filter(r => r.write)
         .map(r => r.url);
@@ -223,6 +223,23 @@ export function useZaps(
           throw new Error('Lightning service did not return a valid invoice');
         }
 
+        // The LNURL-pay endpoint is chosen by the recipient, so the invoice it
+        // hands back is theirs to pick. Verify it commits to exactly the amount
+        // the user approved before any wallet is asked to pay it.
+        let paidMsat = zapAmount;
+        try {
+          const decoded = assertInvoiceAmount(newInvoice, zapAmount);
+          paidMsat = decoded.amountMsat;
+        } catch (amountError) {
+          toast({
+            title: 'Invoice rejected',
+            description: amountError instanceof Error ? amountError.message : String(amountError),
+            variant: 'destructive',
+          });
+          setIsZapping(false);
+          return;
+        }
+
         // Get the current active NWC connection dynamically
         const currentNWCConnection = getActiveConnection();
 
@@ -237,7 +254,7 @@ export function useZaps(
 
             toast({
               title: 'Zap successful!',
-              description: `You sent ${amount} sats via NWC to the author.`,
+              description: `You sent ${Math.round(paidMsat / 1000)} sats via NWC to the author.`,
             });
 
             // Invalidate zap queries to refresh counts
@@ -269,7 +286,7 @@ export function useZaps(
 
             toast({
               title: 'Zap successful!',
-              description: `You sent ${amount} sats to the author.`,
+              description: `You sent ${Math.round(paidMsat / 1000)} sats to the author.`,
             });
 
             // Invalidate zap queries to refresh counts

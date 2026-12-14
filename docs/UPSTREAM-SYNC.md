@@ -1,0 +1,95 @@
+# Upstream-Sync: Shakespeare 9.22.0
+
+Marlowe ist ein Fork von [Shakespeare](https://shakespeare.diy). Dieses Dokument
+ist der **lebende Status** des schrittweisen Ports auf den Stand von
+Shakespeare 9.22.0. Es ersetzt Chat-Historie: Wer hier nachliest, weiß, was
+schon da ist, was fehlt und was bewusst nicht übernommen wird.
+
+- **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
+- **Marlowe-Zielversion**: siehe `package.json`
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.26.0)
+
+## Die Regeln
+
+1. **Ein Feature pro Release.** Eigener Versions-Bump, eigener Commit.
+2. **Die Build-Pipeline ist tabu.** Kein `setInterval`, kein Heartbeat, keine
+   Progress-Events außerhalb echter Phasengrenzen. Fortschritt wird lokal in
+   `BuildProgressIndicator` gezählt. (Der Heartbeat in 10.24.0 hat große Builds
+   zum Stillstand gebracht — nie wieder.)
+3. **Upstream-Dateien nie 1:1 kopieren.** Erst lesen, dann in Marlowe-Fassung
+   einbauen. Marlowe weicht an vielen Stellen ab.
+4. **Marlowe-Eigenheiten bleiben erhalten** (siehe unten).
+5. **Jede neue UI-Zeichenkette** muss in alle 12 Locales.
+6. **Nach zwei erfolglosen Reparaturversuchen** stoppen und berichten, nicht raten.
+7. Nach jedem Schritt: `CHANGELOG.md`, `public/CHANGELOG.md`, `public/llms.txt`
+   und diese Datei aktualisieren.
+
+## Marlowe-only — niemals durch Upstream ersetzen
+
+- PayPerQ-Credits, Live-Balance und Session-Kosten (`useAICredits`, `ChatPane`)
+- Economy Mode (Prompt **und** technische Durchsetzung in `SessionManager`)
+- Reasoning History (`useSendReasoning`, `DotAI.readSendReasoning`)
+- Build-Progress im Chat (`useBuildProgress`, `BuildProgressIndicator`)
+- Preview-Reminder-Budget (`src/lib/viewport.ts`: 3 pro Prompt)
+- Viewport-/Preview-Wahrnehmung im Systemprompt
+- Selbsttest-Loop-Guard in `SessionManager.startGeneration()`
+- nsite **und** npanel Deploy inkl. Manifests-Snapshots (NIP-5A kind 5128),
+  Aggregat-Hash, `SnapshotToggle`
+- BUD-10 Blossom-URI-Schema
+- Changelog-Seite (`/changelog`)
+- 12 UI-Sprachen (Upstream hat 6)
+- fal.ai-Bildgenerierung mit `resolveImageModel()` als Single Source of Truth
+
+## Status-Übersicht
+
+Legende: ✅ portiert · 🔜 geplant · ⏸️ zurückgestellt · ❌ bewusst nicht
+
+| Upstream | Feature | Status | Marlowe-Release |
+|---|---|---|---|
+| 9.19.0 | Chat-Drafts pro Projekt | ✅ | 10.22.0 |
+| 9.22.0 | Strukturierte Reasoning-Blöcke (`reasoning_details`) | ✅ | 10.24.0 |
+| 9.19/9.21 | Persistente Bild-Lektüre + Region-Crop | ✅ | 10.19.0 |
+| 9.20.2 | Signer-Fehlermeldung (Manifest nicht signierbar) | ✅ | 10.26.0 |
+| 9.19.0 | Copy-Button in Chat-Nachrichten | ✅ | 10.26.0 |
+| 9.15.0 | Zap-Betrag vor Zahlung prüfen (`bolt11.ts`, `lnurlPay.ts`) | ✅ | 10.26.0 |
+| 9.22.0 | Bilder redigieren (`edit_image`) | 🔜 | |
+| 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | 🔜 | |
+| 9.21.2 | Prompt-Caching (statischer Systemprompt + Reminder) | 🔜 | |
+| 9.19.0 | Nachrichten-Queue | 🔜 | |
+| 9.18.0 | Deploys im Hintergrund + Fortschritt + Abbrechen | 🔜 | |
+| 9.18.0 | Preview-Signer (NIP-07 im iframe) | 🔜 | |
+| 9.21.2 | Lockfile-Support (npm/pnpm/yarn/bun) | 🔜 | |
+| 9.17.0 | Python (Pyodide) | 🔜 | |
+| 9.17.0 | Typecheck (echter tsc im Worker) | 🔜 | |
+| 9.17.0 | `reasoning effort`-Einstellung | 🔜 | |
+| 9.21.0 | Diktat (lokale Spracherkennung) | ⏸️ | |
+| 9.20/9.22 | Agent-Browser (Screenshots, App bedienen) | 🔜 | |
+| 9.17.0 | echte Bash (`just-bash`) | 🔜 | |
+| 9.20.1 | React Router v7 + Dependency-Hebung | ⏸️ | |
+| 9.20.1 | curl: Binärdateien unversehrt | ⏸️ | |
+| 9.9.2 | Named-site-only-Vereinfachung | ❌ | |
+| — | `vite-plugin-pwa` | ❌ | |
+
+## Korrekturen an früheren Annahmen
+
+Zwei Punkte wurden zunächst als „triviale Fixes" eingeschätzt und bei der
+Prüfung gegen die Upstream-Historie als deutlich größer erkannt:
+
+- **9.20.1 „Open Redirect"** ist in Wahrheit der **React-Router-v7-Upgrade**
+  (51 Dateien) plus `npm audit fix`, `@getalby/sdk` v8 und `nostr-tools` 2.25.
+  Letzteres erzwingt `@noble/hashes` v2 mit anderen Importpfaden (Marlowe ist
+  auf 1.3.1). → eigener Dependency-Schritt, nicht „mal eben".
+- **9.20.1 „curl binär"** braucht `stdoutKind: 'bytes'` im
+  `ShellCommandResult` **und** Unterstützung in Marlowe's eigenem
+  Shell-Executor (Upstream nutzt dafür `just-bash`). → erst sinnvoll zusammen
+  mit dem `just-bash`-Port.
+
+## Hinweise für den nächsten Schritt
+
+- `@scure/base` und `@noble/hashes` werden bei Marlowe **transitiv** über das
+  Lockfile aufgelöst (der esm-Plugin löst transitive Pakete korrekt auf).
+  Marlowe nutzt `@noble/hashes` **v1**-Pfade (`sha256`, `hmac`, `utils`);
+  Upstream nutzt v2 (`sha2.js`, `hmac.js`, `utils.js`). Beim Portieren immer
+  die Marlowe-Pfade verwenden.
+- Vor jedem Port: `cd /projects/shakespeare-9-22-0 && git log --oneline` — der
+  Checkout hat Historie, also lässt sich der exakte Commit finden statt zu raten.

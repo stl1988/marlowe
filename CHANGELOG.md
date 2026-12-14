@@ -1,5 +1,19 @@
 # Changelog
 
+## [10.26.0] - 2026-12-14
+
+### Added
+- **Copy buttons in chat messages** (ported from Shakespeare 9.19.0): assistant replies and your own messages now have a small copy button, revealed on hover on desktop and on tap on touch screens (tapping reveals the row without stealing text selection). New `src/components/CopyButton.tsx` and `src/lib/messageText.ts` — the latter strips image parts and the `Added file: <path>` attachment notes, so copying a message copies what you actually wrote. Labels come from new `copy` / `copied` keys in all 12 UI languages.
+- **Zap amounts are verified before payment** (ported from Shakespeare 9.15.0): new `src/lib/bolt11.ts` (a real BOLT11 decoder — bech32 checksum, amount from the HRP, tagged fields) and `src/lib/lnurlPay.ts` (LUD-06 resolution pinned to HTTPS). `useZaps` now asserts that the invoice the endpoint returns commits to exactly the amount you approved, **before** any wallet is asked to pay, and the success toast reports the amount actually paid. An amountless invoice is rejected outright, since it would let the recipient charge any sum.
+- **`docs/UPSTREAM-SYNC.md`**: a living tracker for the Shakespeare 9.22.0 port — rules, Marlowe-only features that must be preserved, per-feature status, and corrections to earlier assumptions. This replaces chat history as the source of truth for the sync.
+
+### Fixed
+- **Explained why a site manifest couldn't be signed** (ported from Shakespeare 9.20.2): a remote signer that never answers used to surface as Nostrify's bare "The signal has been aborted". `NsiteAdapter` now distinguishes a timeout from a real error and, for large sites, says that remote signers still on the original NIP-44 cannot read requests over 64 KB and silently drop them — with what to do about it. Snapshot failures get the same explanation instead of a raw abort message.
+
+### Changed
+- **Upstream sync continues with the low-risk fixes first**: this release deliberately ports only self-contained features and touches **no** part of the build pipeline, per the rule added after 10.24.0's heartbeat regression.
+- Two items previously slated for this release were deferred after checking the upstream Git history: the "open redirect" fix from 9.20.1 is really the React Router v7 upgrade (51 files, and `nostr-tools` 2.25 forces `@noble/hashes` v2), and the binary-safe `curl` needs `stdoutKind: 'bytes'` support in Marlowe's own shell executor, which only pays off together with the `just-bash` port. Both are recorded in `docs/UPSTREAM-SYNC.md`.
+
 ## [10.25.0] - 2026-12-01
 
 ### Added

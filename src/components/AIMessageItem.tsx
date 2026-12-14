@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { Lightbulb, Loader2 } from 'lucide-react';
 import type { AIMessage } from '@/lib/SessionManager';
@@ -9,6 +9,8 @@ import { ToolCallDisplay } from '@/components/ToolCallDisplay';
 import OpenAI from 'openai';
 import { useTheme } from '@/hooks/useTheme';
 import { isEmptyMessage } from '@/lib/isEmptyMessage';
+import { userMessageText } from '@/lib/messageText';
+import { CopyButton } from '@/components/CopyButton';
 
 // Type guard to check if message has reasoning content
 function hasReasoningContent(message: AIMessage): message is AIMessage & { reasoning_content: string } {
@@ -30,7 +32,26 @@ export const AIMessageItem = memo(({
 }: AIMessageItemProps) => {
   const [isReasoningExpanded, setIsReasoningExpanded] = useState(false);
   const [expandedImageUrl, setExpandedImageUrl] = useState<string | null>(null);
+  const [actionsRevealed, setActionsRevealed] = useState(false);
   const { displayTheme } = useTheme();
+
+  // Touch screens can't hover, so a tap shows the message actions. Long presses
+  // are left to text selection.
+  const handleTap = (e: ReactPointerEvent) => {
+    if (e.pointerType === 'mouse') return;
+    if ((e.target as Element).closest('a, button, img, input, textarea, summary, [role="button"]')) return;
+    if (window.getSelection()?.toString()) return;
+    setActionsRevealed((revealed) => !revealed);
+  };
+
+  // Shown on hover where hover exists, when revealed by a tap, or when a button
+  // inside has keyboard focus. Opacity only, so the row keeps its space and the
+  // text never shifts.
+  const actionsClassName = cn(
+    'transition-opacity focus-within:opacity-100',
+    '[@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto',
+    actionsRevealed ? 'opacity-100' : 'opacity-0 pointer-events-none',
+  );
 
   // Get content to display
   const getContent = () => {
@@ -118,7 +139,7 @@ export const AIMessageItem = memo(({
 
     return (
       <>
-        <div className="flex justify-end py-6">
+        <div className="group flex justify-end py-6">
           <div className="max-w-[80%] bg-secondary rounded-2xl rounded-br-md px-4 py-3">
             <div className="text-sm break-words space-y-2">
               {/* Render text content and attachments first */}
@@ -153,6 +174,11 @@ export const AIMessageItem = memo(({
               )}
             </div>
           </div>
+
+          {/* Copy action, revealed on hover or tap */}
+          <div className={cn('ml-1 flex items-start pt-1', actionsClassName)}>
+            <CopyButton text={userMessageText(message.content)} />
+          </div>
         </div>
 
         {/* Image expansion lightbox */}
@@ -175,7 +201,7 @@ export const AIMessageItem = memo(({
 
   // Assistant messages: left-aligned without avatar/name
   const assistantContent = (
-    <div className="flex">
+    <div className="group flex" onPointerUp={handleTap}>
       <div className="flex-1 min-w-0">
         <div className="text-sm space-y-3">
           {/* Reasoning content display */}
@@ -226,6 +252,13 @@ export const AIMessageItem = memo(({
           {/* Tool calls are now hidden from assistant messages */}
         </div>
       </div>
+
+      {/* Copy action, revealed on hover or tap */}
+      {!isCurrentlyLoading && getContent().trim() && (
+        <div className={cn('ml-1 flex items-start pt-0.5', actionsClassName)}>
+          <CopyButton text={getContent()} />
+        </div>
+      )}
     </div>
   );
 

@@ -561,5 +561,7 @@
   "sendReasoningOn": "推理历史：开",
   "sendReasoningOff": "推理历史：关",
   "sendReasoningOnHint": "AI 的思维过程会在每次请求时一并发送。这会消耗更多输入 token，但某些提供商/模型组合这样能更好地保留上下文（和缓存）。",
-  "sendReasoningOffHint": "思维过程会显示，但不会回传给提供商——这样可以在每次请求时节省输入 token。"
+  "sendReasoningOffHint": "思维过程会显示，但不会回传给提供商——这样可以在每次请求时节省输入 token。",
+  "copy": "复制",
+  "copied": "已复制"
 }

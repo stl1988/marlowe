@@ -648,5 +648,7 @@
   "sendReasoningOn": "Redeneergeschiedenis: AAN",
   "sendReasoningOff": "Redeneergeschiedenis: UIT",
   "sendReasoningOnHint": "De denksporen van de AI worden bij elke aanvraag meegestuurd. Kost meer invoertokens, maar sommige provider/model-combinaties behouden zo beter context (en cache).",
-  "sendReasoningOffHint": "Denksporen worden wel getoond maar niet teruggestuurd naar de provider — dat bespaart invoertokens bij elke aanvraag."
+  "sendReasoningOffHint": "Denksporen worden wel getoond maar niet teruggestuurd naar de provider — dat bespaart invoertokens bij elke aanvraag.",
+  "copy": "Kopiëren",
+  "copied": "Gekopieerd"
 }

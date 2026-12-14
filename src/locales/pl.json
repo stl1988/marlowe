@@ -652,5 +652,7 @@
   "sendReasoningOn": "Historia rozumowania: WŁ.",
   "sendReasoningOff": "Historia rozumowania: WYŁ.",
   "sendReasoningOnHint": "Ślady rozumowania AI są odsyłane przy każdym zapytaniu. Kosztuje to więcej tokenów wejściowych, ale niektóre kombinacje dostawca/model lepiej zachowują kontekst (i pamięć podręczną) w ten sposób.",
-  "sendReasoningOffHint": "Ślady rozumowania są wyświetlane, ale nie odsyłane do dostawcy — to oszczędza tokeny wejściowe przy każdym zapytaniu."
+  "sendReasoningOffHint": "Ślady rozumowania są wyświetlane, ale nie odsyłane do dostawcy — to oszczędza tokeny wejściowe przy każdym zapytaniu.",
+  "copy": "Kopiuj",
+  "copied": "Skopiowano"
 }

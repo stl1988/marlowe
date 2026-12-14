@@ -648,5 +648,7 @@
   "sendReasoningOn": "Reasoning-Verlauf: AN",
   "sendReasoningOff": "Reasoning-Verlauf: AUS",
   "sendReasoningOnHint": "Die Denkspuren der KI werden bei jeder Anfrage mitgesendet. Kostet mehr Input-Tokens, aber manche Provider/Modell-Kombinationen behalten so Kontext (und Cache) besser.",
-  "sendReasoningOffHint": "Denkspuren werden zwar angezeigt, aber nicht an den Provider zurückgesendet — das spart bei jeder Anfrage Input-Tokens."
+  "sendReasoningOffHint": "Denkspuren werden zwar angezeigt, aber nicht an den Provider zurückgesendet — das spart bei jeder Anfrage Input-Tokens.",
+  "copy": "Kopieren",
+  "copied": "Kopiert"
 }

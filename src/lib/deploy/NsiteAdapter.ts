@@ -1,4 +1,4 @@
-import type { NostrSigner } from '@nostrify/nostrify';
+import type { NostrEvent, NostrSigner } from '@nostrify/nostrify';
 import { signEventWithRetry } from './signerUtils';
 import { publishToRelays } from './publishToRelays';
 import mime from 'mime';
@@ -24,6 +24,9 @@ const UPLOAD_AUTH_BATCH_SIZE = 20;
 /** Max concurrent uploads per Blossom server */
 const UPLOAD_CONCURRENCY = 4;
 
+/** The largest plaintext the original NIP-44 can encrypt, before its v2 extension */
+const NIP44_LEGACY_MAX_BYTES = 65535;
+
 /** Timeout for individual HTTP requests (ms) */
 const FETCH_TIMEOUT_MS = 15_000;
 
@@ -45,6 +48,50 @@ function uploadTimeoutMs(byteLength: number): number {
     FETCH_TIMEOUT_MS,
     Math.ceil(byteLength / MIN_UPLOAD_BYTES_PER_SECOND) * 1000,
   );
+}
+
+/** A byte count in the units a person reads, e.g. "1.2 MB". */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * Why the manifest could not be signed, in words that say what to do next.
+ *
+ * A remote signer that never answers surfaces as Nostrify's bare "The signal
+ * has been aborted" once its request times out. The usual reason with a large
+ * site is size: a bunker request is NIP-44 encrypted, and signers still on the
+ * original NIP-44 cannot read a payload over 64 KB, so they drop it without
+ * replying.
+ */
+function describeSigningFailure(
+  error: unknown,
+  template: Omit<NostrEvent, 'id' | 'pubkey' | 'sig'>,
+  fileCount: number,
+): string {
+  const { name, message } = (error ?? {}) as { name?: unknown; message?: unknown };
+
+  if (name !== 'AbortError' && name !== 'TimeoutError') {
+    const reason = typeof message === 'string' && message ? message : String(error);
+    return `Couldn't sign the site manifest: ${reason}`;
+  }
+
+  // Roughly what a bunker request carries: the template, serialized, as a
+  // string inside the JSON-RPC request.
+  const requestBytes = new TextEncoder().encode(JSON.stringify(JSON.stringify(template))).byteLength;
+
+  if (requestBytes <= NIP44_LEGACY_MAX_BYTES) {
+    return 'Your signer didn\'t respond to the request to sign the site manifest. Make sure your signer app is open and connected, then try again.';
+  }
+
+  return [
+    `Your signer didn't respond to the request to sign the site manifest.`,
+    `This site has ${fileCount} files, which makes the signing request ${formatBytes(requestBytes)}.`,
+    `Remote signers that haven't updated their NIP-44 encryption can't read requests over 64 KB, and ignore them.`,
+    `Update your signer app, or log in with a browser extension or a signer that supports large payloads.`,
+  ].join(' ');
 }
 
 interface FileEntry {
@@ -478,12 +525,19 @@ export class NsiteAdapter implements DeployAdapter {
       tags.push(['source', this.sourceUrl]);
     }
 
-    const manifestEvent = await signEventWithRetry(this.signer, {
+    const manifestTemplate = {
       kind: manifestKind,
       content: '',
       created_at: Math.floor(Date.now() / 1000),
       tags,
-    });
+    };
+
+    let manifestEvent: NostrEvent;
+    try {
+      manifestEvent = await signEventWithRetry(this.signer, manifestTemplate);
+    } catch (error) {
+      throw new Error(describeSigningFailure(error, manifestTemplate, files.length));
+    }
 
     // ── Step 5: Publish manifest ──────────────────────────────────────────────
     // Relay and server hints are embedded as tags in the manifest itself —
@@ -506,28 +560,30 @@ export class NsiteAdapter implements DeployAdapter {
     let snapshotError: string | undefined;
 
     if (this.publishSnapshot) {
+      const snapshotTags: string[][] = [
+        ['a', siteCoordinate({ pubkey, siteIdentifier: this.siteIdentifier })],
+      ];
+
+      // Copy lineage and hints unchanged when present.
+      for (const tag of tags) {
+        if (tag[0] === 'A' || tag[0] === 'app') snapshotTags.push(tag);
+      }
+
+      snapshotTags.push(...pathTags, ['x', aggregateHash, 'aggregate'], ...serverTags, ...relayTags);
+
+      if (this.siteTitle) snapshotTags.push(['title', this.siteTitle]);
+      if (this.siteDescription) snapshotTags.push(['description', this.siteDescription]);
+      if (this.sourceUrl) snapshotTags.push(['source', this.sourceUrl]);
+
+      const snapshotTemplate = {
+        kind: NSITE_SNAPSHOT_KIND,
+        content: '',
+        created_at: Math.floor(Date.now() / 1000),
+        tags: snapshotTags,
+      };
+
       try {
-        const snapshotTags: string[][] = [
-          ['a', siteCoordinate({ pubkey, siteIdentifier: this.siteIdentifier })],
-        ];
-
-        // Copy lineage and hints unchanged when present.
-        for (const tag of tags) {
-          if (tag[0] === 'A' || tag[0] === 'app') snapshotTags.push(tag);
-        }
-
-        snapshotTags.push(...pathTags, ['x', aggregateHash, 'aggregate'], ...serverTags, ...relayTags);
-
-        if (this.siteTitle) snapshotTags.push(['title', this.siteTitle]);
-        if (this.siteDescription) snapshotTags.push(['description', this.siteDescription]);
-        if (this.sourceUrl) snapshotTags.push(['source', this.sourceUrl]);
-
-        const snapshotEvent = await signEventWithRetry(this.signer, {
-          kind: NSITE_SNAPSHOT_KIND,
-          content: '',
-          created_at: Math.floor(Date.now() / 1000),
-          tags: snapshotTags,
-        });
+        const snapshotEvent = await signEventWithRetry(this.signer, snapshotTemplate);
 
         const snapshotPublish = await publishToRelays(this.nostr, snapshotEvent, this.relayUrls);
 
@@ -538,7 +594,9 @@ export class NsiteAdapter implements DeployAdapter {
           publishedTo: snapshotPublish.accepted,
         };
       } catch (error) {
-        snapshotError = error instanceof Error ? error.message : String(error);
+        // A snapshot is best-effort, but a signer that timed out is worth
+        // explaining here too rather than surfacing a bare abort.
+        snapshotError = describeSigningFailure(error, snapshotTemplate, files.length);
         console.warn('Manifest snapshot could not be published:', snapshotError);
       }
     }

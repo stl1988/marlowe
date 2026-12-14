@@ -565,5 +565,7 @@
   "sendReasoningOn": "Histórico de raciocínio: LIGADO",
   "sendReasoningOff": "Histórico de raciocínio: DESLIGADO",
   "sendReasoningOnHint": "Os raciocínios da IA são reenviados em cada pedido. Custa mais tokens de entrada, mas algumas combinações fornecedor/modelo mantêm melhor o contexto (e a cache) assim.",
-  "sendReasoningOffHint": "Os raciocínios são mostrados mas não reenviados ao fornecedor — poupando tokens de entrada em cada pedido."
+  "sendReasoningOffHint": "Os raciocínios são mostrados mas não reenviados ao fornecedor — poupando tokens de entrada em cada pedido.",
+  "copy": "Copiar",
+  "copied": "Copiado"
 }
