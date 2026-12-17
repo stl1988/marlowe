@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type ToolOpenAI from 'openai';
 import type { Tool, ToolResult } from './Tool';
 import type { AIProvider } from '@/contexts/AISettingsContext';
 import type { NUser } from '@nostrify/react/login';
@@ -6,6 +7,7 @@ import { createAIClient } from '@/lib/ai-client';
 import type { JSRuntimeFS } from '@/lib/JSRuntime';
 import { proxyUrl } from '../proxyUrl';
 import { generateImageWithFal, isFalProvider } from '@/lib/falai';
+import { fileToUrl } from '@/lib/imageUtils';
 
 interface GenerateImageParams {
   prompt: string;
@@ -23,10 +25,24 @@ export interface ImageGenerationTarget {
   mode?: ImageGenerationMode;
 }
 
+/**
+ * Images to start from when editing instead of generating.
+ *
+ * The first image is the one being changed; any others are references (a style
+ * reference, an object to add). `mask` marks the only region that may change.
+ */
+export interface SourceImages {
+  images: File[];
+  /** PNG whose transparent pixels mark the region of the first image to change. */
+  mask?: File;
+}
+
 interface GeneratedImage {
   imageData: Uint8Array;
   extension: string;
   cost?: number;
+  /** Set when the fallback model produced this image, so the result can say so. */
+  fallbackNote?: string;
 }
 
 export class GenerateImageTool implements Tool<GenerateImageParams> {
@@ -53,18 +69,57 @@ export class GenerateImageTool implements Tool<GenerateImageParams> {
 
   async execute(args: GenerateImageParams): Promise<ToolResult> {
     try {
-      const result = await this.generate({ provider: this.provider, model: this.model, mode: this.mode }, args);
-      return this.save(result);
+      const result = await this.renderWithFallback(args);
+      const saved = await this.save(result, 'generated');
+      return {
+        content: `Generated image: ${saved.path}${result.fallbackNote ? ` (${result.fallbackNote})` : ''}`,
+        images: [saved.dataUri],
+        cost: saved.cost,
+      };
+    } catch (error) {
+      const primaryMessage = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to generate image: ${primaryMessage}`);
+    }
+  }
+
+  /**
+   * Render an image and write it to the VFS, returning its path and a data URI.
+   *
+   * Public so the editing tool can drive the same provider dispatch: editing is
+   * generating from a source image, so it shares the provider handling, the
+   * fallback chain and the output rules instead of duplicating them.
+   *
+   * `prefix` names the output file (`generated-…` / `edited-…`), which is what
+   * makes an edit visible as an edit in the project's tmp directory.
+   */
+  async render(
+    args: GenerateImageParams,
+    prefix: string,
+    source?: SourceImages,
+  ): Promise<{ path: string; dataUri: string; cost?: number }> {
+    const result = await this.renderWithFallback(args, source);
+    const saved = await this.save(result, prefix);
+    return { path: saved.path, dataUri: saved.dataUri, cost: saved.cost };
+  }
+
+  /** Render with the configured model, retrying on the fallback when one is set. */
+  private async renderWithFallback(
+    args: GenerateImageParams,
+    source?: SourceImages,
+  ): Promise<GeneratedImage> {
+    try {
+      return await this.generate({ provider: this.provider, model: this.model, mode: this.mode }, args, source);
     } catch (error) {
       const primaryMessage = error instanceof Error ? error.message : String(error);
 
       // Retry with the fallback model if one is configured
       if (this.fallback) {
         try {
-          const result = await this.generate(this.fallback, args);
-          const toolResult = this.save(result);
-          toolResult.content += ` (main model failed, used fallback: ${this.fallback.provider.id}/${this.fallback.model})`;
-          return toolResult;
+          const result = await this.generate(this.fallback, args, source);
+          return {
+            ...result,
+            fallbackNote: `main model failed, used fallback: ${this.fallback.provider.id}/${this.fallback.model}`,
+          };
         } catch (fallbackError) {
           const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
           throw new Error(
@@ -74,12 +129,16 @@ export class GenerateImageTool implements Tool<GenerateImageParams> {
         }
       }
 
-      throw new Error(`Failed to generate image: ${primaryMessage}`);
+      throw new Error(primaryMessage);
     }
   }
 
-  /** Generate an image with the given provider/model, dispatching on provider type. */
-  private async generate(target: ImageGenerationTarget, args: GenerateImageParams): Promise<GeneratedImage> {
+  /** Generate or edit an image with the given provider/model, dispatching on provider type. */
+  private async generate(
+    target: ImageGenerationTarget,
+    args: GenerateImageParams,
+    source?: SourceImages,
+  ): Promise<GeneratedImage> {
     // fal.ai is not an OpenAI-compatible API — use its own protocol
     if (isFalProvider(target.provider)) {
       const { imageData, extension } = await generateImageWithFal(
@@ -87,6 +146,7 @@ export class GenerateImageTool implements Tool<GenerateImageParams> {
         target.model,
         args,
         this.corsProxy,
+        source,
       );
       return { imageData, extension };
     }
@@ -101,12 +161,34 @@ export class GenerateImageTool implements Tool<GenerateImageParams> {
 
     // Use chat completions endpoint for models that support image output modality
     if (mode === 'chat') {
+      // A source image turns the prompt into a multimodal request: the text
+      // says what to change, the image is what to change it in.
+      let content: ToolOpenAI.Chat.Completions.ChatCompletionUserMessageParam['content'] = prompt;
+      if (source) {
+        const parts: ToolOpenAI.Chat.Completions.ChatCompletionContentPart[] = [
+          { type: 'text', text: prompt },
+        ];
+        for (const image of source.images) {
+          parts.push({ type: 'image_url', image_url: { url: await fileToUrl(image) } });
+        }
+        if (source.mask) {
+          parts.push(
+            {
+              type: 'text',
+              text: 'The next image is a mask for the first image. Change only the areas that are transparent in the mask, and keep everything else exactly as it is.',
+            },
+            { type: 'image_url', image_url: { url: await fileToUrl(source.mask) } },
+          );
+        }
+        content = parts;
+      }
+
       const response = await client.chat.completions.create({
         model: target.model,
         messages: [
           {
             role: 'user',
-            content: prompt,
+            content,
           },
         ],
         modalities: ['image'] as never[], // Type assertion needed as OpenAI SDK doesn't have this typed
@@ -161,15 +243,31 @@ export class GenerateImageTool implements Tool<GenerateImageParams> {
         imageData[i] = binaryString.charCodeAt(i);
       }
     } else {
-      // Standard OpenAI image generation
-      const response = await client.images.generate({
-        model: target.model,
-        prompt,
-        output_format,
-        output_compression,
-        size,
-        background,
-      });
+      // Standard OpenAI image generation — or editing, when there are source images
+      let response: ToolOpenAI.Images.ImagesResponse;
+      if (source) {
+        response = await client.images.edit({
+          model: target.model,
+          prompt,
+          // A single image and a mask are separate multipart fields; several
+          // images are one repeated field, which is what `images.edit` expects.
+          image: source.images.length === 1 ? source.images[0] : source.images,
+          mask: source.mask,
+          output_format,
+          output_compression,
+          size: size as ToolOpenAI.Images.ImageEditParams['size'],
+          background,
+        });
+      } else {
+        response = await client.images.generate({
+          model: target.model,
+          prompt,
+          output_format,
+          output_compression,
+          size,
+          background,
+        });
+      }
 
       // Extract cost from response
       const { usage } = response;
@@ -218,11 +316,14 @@ export class GenerateImageTool implements Tool<GenerateImageParams> {
     return { imageData, extension, cost };
   }
 
-  /** Write the generated image to the VFS and build the tool result. */
-  private async save({ imageData, extension, cost }: GeneratedImage): Promise<ToolResult> {
+  /** Write the rendered image to the VFS, returning where it landed. */
+  private async save(
+    { imageData, extension, cost, fallbackNote }: GeneratedImage,
+    prefix: string,
+  ): Promise<{ path: string; dataUri: string; cost?: number; fallbackNote?: string }> {
     // Generate unique filename
     const timestamp = Date.now();
-    const filename = `generated-${timestamp}.${extension}`;
+    const filename = `${prefix}-${timestamp}.${extension}`;
     const filepath = `${this.tmpPath}/${filename}`;
 
     // Ensure tmp directory exists
@@ -235,6 +336,19 @@ export class GenerateImageTool implements Tool<GenerateImageParams> {
     // Write image to VFS
     await this.fs.writeFile(filepath, imageData);
 
-    return { content: `Generated image: ${filepath}`, cost };
+    const dataUri = await fileToUrl(
+      new File([imageData as BlobPart], filename, { type: `image/${extension}` }),
+    );
+
+    return { path: filepath, dataUri, cost, fallbackNote };
   }
+}
+
+function base64ToBytes(base64: string): Uint8Array {
+  const binaryString = atob(base64);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
 }

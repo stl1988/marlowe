@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.28.0] - 2026-12-14
+
+### Added
+- **Edit existing images** (ported from Shakespeare 9.22.0): a new `edit_image` tool redraws an image the project already has — recolouring a logo, adding or removing something, restyling an illustration — with the change built in and the original's style, line work and perspective preserved. It takes the image to edit first, then any number of references (up to 16), and an optional PNG mask whose transparent pixels mark the only region that may change. The result is saved to `tmp/edited-<timestamp>.<ext>` and shown to the model, so it can compare versions while iterating. This replaces the "draw on top of it with code" approach, which looks pasted on.
+
+### Changed
+- **`GenerateImageTool` grew a public `render(args, prefix, source?)`**: editing is generating from a source image, so it shares the provider dispatch, the fallback chain and the output rules instead of duplicating them. `execute()` is now a thin wrapper that names its result "Generated image", while an edit says "Edited image". The fallback note moved onto the render result, so an edit that needed the fallback says so too.
+- **fal.ai gained source-image support**: editing models receive the image(s) as `image_url` / `image_urls` data-URI fields, with `mask_url` when a mask is given. The HTTP 400/422 retry now strips only the *optional* parameters and keeps the source images — dropping them would have silently turned an edit into a fresh generation from the prompt.
+- **`edit_image` is wired exactly when `generate_image` is**, using the same configured model and fallback pair, and the system prompt now explains when to reach for it instead of drawing with code.
+
 ## [10.27.0] - 2026-12-14
 
 ### Added

@@ -42,6 +42,7 @@ import { ShellTool } from '@/lib/tools/ShellTool';
 import { ReadConsoleMessagesTool } from '@/lib/tools/ReadConsoleMessagesTool';
 import { SkillTool } from '@/lib/tools/SkillTool';
 import { GenerateImageTool } from '@/lib/tools/GenerateImageTool';
+import { EditImageTool } from '@/lib/tools/EditImageTool';
 import { ViewAvailableModelsTool } from '@/lib/tools/ViewAvailableModelsTool';
 import { ConfigureImageGenerationTool } from '@/lib/tools/ConfigureImageGenerationTool';
 import { WebFetchTool } from '@/lib/tools/WebFetchTool';
@@ -338,7 +339,7 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
         fallback = { provider, model: DEFAULT_FAL_FALLBACK_MODEL };
       }
 
-      tools.generate_image = new GenerateImageTool(
+      const generateImage = new GenerateImageTool(
         fs,
         tmpPath,
         provider,
@@ -348,6 +349,11 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
         config.corsProxy,
         fallback
       );
+      tools.generate_image = generateImage;
+
+      // Editing reuses the configured image model, so it exists exactly when
+      // generation does — and shares its fallback chain.
+      tools.edit_image = new EditImageTool(fs, cwd, generateImage);
     } else {
       // If image generation is not configured, provide tools to help configure it
       tools.view_available_models = new ViewAvailableModelsTool(

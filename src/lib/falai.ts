@@ -1,5 +1,6 @@
 import type { AIProvider } from '@/contexts/AISettingsContext';
 import { proxyUrl } from './proxyUrl';
+import { fileToUrl } from './imageUtils';
 
 /** Default main model path used when a fal.ai provider is configured. */
 export const DEFAULT_FAL_MAIN_MODEL = 'openai/gpt-image-2.5/flare/text-to-image';
@@ -102,6 +103,14 @@ export interface FalImageParams {
   background?: 'transparent' | 'opaque' | 'auto';
 }
 
+/** Images to start from when editing instead of generating. */
+export interface FalSourceImages {
+  /** The image being changed first; any others are references. */
+  images: File[];
+  /** PNG whose transparent areas mark the region of the first image to change. */
+  mask?: File;
+}
+
 export interface FalImageResult {
   imageData: Uint8Array;
   extension: string;
@@ -153,6 +162,7 @@ export async function generateImageWithFal(
   model: string,
   params: FalImageParams,
   corsProxy?: string,
+  source?: FalSourceImages,
 ): Promise<FalImageResult> {
   if (!provider.apiKey) {
     throw new Error('fal.ai requires an API key. Add one in Settings > AI.');
@@ -178,6 +188,20 @@ export async function generateImageWithFal(
   }
   if (typeof output_compression === 'number' && (output_format === 'jpeg' || output_format === 'webp')) {
     fullBody.output_compression = output_compression;
+  }
+
+  // Editing models take the image(s) to change as data-URI URLs in the same
+  // body. The field name is per-model (`image_url` for the single-image
+  // editors, `image_urls` for the multi-image ones), so both are sent and the
+  // model picks up the one it knows — the retry below strips them if neither
+  // is accepted.
+  if (source && source.images.length > 0) {
+    const urls = await Promise.all(source.images.map(fileToUrl));
+    fullBody.image_url = urls[0];
+    fullBody.image_urls = urls;
+    if (source.mask) {
+      fullBody.mask_url = await fileToUrl(source.mask);
+    }
   }
 
   // Derive the queue base URL from the provider base URL
@@ -212,7 +236,16 @@ export async function generateImageWithFal(
   let submitResponse = await submit(fullBody);
 
   if ((submitResponse.status === 400 || submitResponse.status === 422) && Object.keys(fullBody).length > 1) {
-    submitResponse = await submit({ prompt });
+    // Strip the optional parameters, but never the source images: dropping them
+    // would silently turn an edit into a fresh generation from the prompt, which
+    // is the opposite of what the caller asked for.
+    const minimal: Record<string, unknown> = { prompt };
+    if (fullBody.image_url !== undefined) {
+      minimal.image_url = fullBody.image_url;
+      minimal.image_urls = fullBody.image_urls;
+      if (fullBody.mask_url !== undefined) minimal.mask_url = fullBody.mask_url;
+    }
+    submitResponse = await submit(minimal);
   }
 
   if (!submitResponse.ok) {

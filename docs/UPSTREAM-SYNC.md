@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.27.0)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.28.0)
 
 ## Die Regeln
 
@@ -52,7 +52,7 @@ Legende: ✅ portiert · 🔜 geplant · ⏸️ zurückgestellt · ❌ bewusst n
 | 9.20.2 | Signer-Fehlermeldung (Manifest nicht signierbar) | ✅ | 10.26.0 |
 | 9.19.0 | Copy-Button in Chat-Nachrichten | ✅ | 10.26.0 |
 | 9.15.0 | Zap-Betrag vor Zahlung prüfen (`bolt11.ts`, `lnurlPay.ts`) | ✅ | 10.26.0 |
-| 9.22.0 | Bilder redigieren (`edit_image`) | 🔜 | |
+| 9.22.0 | Bilder redigieren (`edit_image`) | ✅ | 10.28.0 |
 | 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | 🔜 | |
 | 9.21.2 | Prompt-Caching (statischer Systemprompt + Reminder) | 🔜 | |
 | 9.19.0 | Nachrichten-Queue | 🔜 | |
@@ -116,4 +116,11 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   `DEFAULT_NSITE_PROVIDER.gateway = 'nsite.lol'`; `migrateDeployProvider()`
   zieht einen unveränderten `shakespeare.to`-Default mit und lässt eine
   bewusst gewählte Gateway-Adresse in Ruhe.
+- **`edit_image` teilt sich die Render-Pipeline mit `generate_image`**
+  (10.28.0): `GenerateImageTool.render(args, prefix, source?)` ist öffentlich;
+  `execute()` und `EditImageTool` rufen beide dieselbe Methode auf. Wer hier
+  später etwas ändert, ändert es für Generieren **und** Redigieren. Der
+  fal.ai-Retry bei HTTP 400/422 darf die Quellbilder niemals verwerfen, sonst
+  wird aus einem Edit klammheimlich eine Neugenerierung.
+
 
