@@ -31,6 +31,14 @@ import { GitMergeCommand } from "./git/merge";
 import { GitRevertCommand } from "./git/revert";
 import { GitRevParseCommand } from "./git/rev-parse";
 import { GitLsFilesCommand } from "./git/ls-files";
+import { GitRevListCommand } from "./git/rev-list";
+import { GitLsTreeCommand } from "./git/ls-tree";
+import { GitMergeBaseCommand } from "./git/merge-base";
+import { GitCatFileCommand } from "./git/cat-file";
+import { GitShortlogCommand } from "./git/shortlog";
+import { GitGrepCommand } from "./git/grep";
+import { GitBlameCommand } from "./git/blame";
+import { GitDescribeCommand } from "./git/describe";
 
 export interface GitSubcommand {
   name: string;
@@ -107,6 +115,14 @@ export class GitCommand implements ShellCommand {
     this.registerSubcommand(new GitRevertCommand(subcommandOptions));
     this.registerSubcommand(new GitRevParseCommand(subcommandOptions));
     this.registerSubcommand(new GitLsFilesCommand(subcommandOptions));
+    this.registerSubcommand(new GitRevListCommand(subcommandOptions));
+    this.registerSubcommand(new GitLsTreeCommand(subcommandOptions));
+    this.registerSubcommand(new GitMergeBaseCommand(subcommandOptions));
+    this.registerSubcommand(new GitCatFileCommand(subcommandOptions));
+    this.registerSubcommand(new GitShortlogCommand(subcommandOptions));
+    this.registerSubcommand(new GitGrepCommand(subcommandOptions));
+    this.registerSubcommand(new GitBlameCommand(subcommandOptions));
+    this.registerSubcommand(new GitDescribeCommand(subcommandOptions));
   }
 
   private registerSubcommand(subcommand: GitSubcommand): void {

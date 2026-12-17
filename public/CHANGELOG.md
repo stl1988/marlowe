@@ -1,5 +1,20 @@
 # Changelog
 
+## [10.29.0] - 2026-12-14
+
+### Added
+- **Eight new read-only git commands** (ported from Shakespeare 9.22.0, first half of the history overhaul): `git rev-list`, `git ls-tree`, `git merge-base`, `git cat-file`, `git shortlog`, `git grep`, `git blame` and `git describe`. They share one revision parser, so `HEAD~2`, `main@{u}`, `abc123:src/app.tsx`, `:0:path` and `^{tree}` all resolve the way real git resolves them — which is what makes the existing commands' output trustworthy too.
+- **The foundation the rest of the history work builds on**: `commands/git/revisions.ts` (revision/tree/index resolution, pathspec and glob matching), `history.ts` (range parsing, commit walking in git's date order, `--first-parent`, path filtering), `pretty.ts` (all pretty formats plus `%` placeholder expansion, git's date styles and ref decorations), `diffing.ts` (tree/index/worktree snapshots, patches, `--stat`/`--numstat` rendering, binary detection) and `refUtils.ts` (ancestry, ahead/behind, identity, ref-name validation, `%(atom)` formats).
+- **`args.ts`**: a getopt-style parser shared by the git commands — bundled short options (`-qam msg`), attached values (`-mmsg`, `--message=msg`), `--no-<flag>` negation, `--` paths, and `-<number>` for `git log -3`.
+
+### Changed
+- **`ShellCommandResult` accepts binary stdout**: a new optional `stdoutKind: 'text' | 'bytes'` with a `toLatin1()` helper, so `git cat-file` can return a blob's exact bytes. Both fields are optional, so no existing command changed; Marlowe's own shell executor ignores `stdoutKind` and prints the packed text.
+- **The git help text lists the new commands**, and `git cat-file`/`ls-tree`/`blame`/`describe`/`grep`/`shortlog`/`rev-list`/`merge-base` are wired into the `git` subcommand registry.
+
+### Notes
+- **This half is purely additive**: no existing git command was modified, so clone/push/commit behave exactly as before and Marlowe stays deployable. What is still missing is the second half — `restore`, `checkout <commit> -- <file>`, `reset --hard`, rebase/cherry-pick plumbing and merge-conflict recovery. Those touch existing commands and land separately.
+- Four new test suites (`grep`, `blame`, `describe`, `shortlog`) run against a real temporary directory via a new `src/test/HostFS.ts` and `src/test/gitShell.ts`, both ported to Marlowe (the Upstream tests lean on `printf`, which Marlowe's shell does not have, so they use `echo -e`).
+
 ## [10.28.1] - 2026-12-14
 
 ### Fixed

@@ -34,6 +34,9 @@ export interface ShellCommandResult {
   /** Standard output content */
   stdout: string;
 
+  /** 'bytes' when stdout is binary, packed one byte per char (latin1) */
+  stdoutKind?: 'text' | 'bytes';
+
   /** Standard error content */
   stderr: string;
 
@@ -62,4 +65,20 @@ export function createErrorResult(stderr: string, exitCode: number = 1): ShellCo
     stdout: '',
     stderr,
   };
+}
+
+/**
+ * Pack bytes into a latin1 string (one char per byte).
+ *
+ * This is how a command hands binary stdout (`stdoutKind: 'bytes'`) through
+ * the string-typed result; the reader packs it back with the same encoding.
+ * Chunked so a multi-megabyte blob doesn't blow the argument limit of
+ * `String.fromCharCode`.
+ */
+export function toLatin1(bytes: Uint8Array): string {
+  let result = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    result += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return result;
 }

@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.28.1)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.29.0)
 
 ## Die Regeln
 
@@ -53,7 +53,7 @@ Legende: ✅ portiert · 🔜 geplant · ⏸️ zurückgestellt · ❌ bewusst n
 | 9.19.0 | Copy-Button in Chat-Nachrichten | ✅ | 10.26.0 |
 | 9.15.0 | Zap-Betrag vor Zahlung prüfen (`bolt11.ts`, `lnurlPay.ts`) | ✅ | 10.26.0 |
 | 9.22.0 | Bilder redigieren (`edit_image`) | ✅ | 10.28.0 |
-| 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | 🔜 | |
+| 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | 🚧 3a fertig | 10.29.0 |
 | 9.21.2 | Prompt-Caching (statischer Systemprompt + Reminder) | 🔜 | |
 | 9.19.0 | Nachrichten-Queue | 🔜 | |
 | 9.18.0 | Deploys im Hintergrund + Fortschritt + Abbrechen | 🔜 | |
@@ -128,5 +128,41 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   später etwas ändert, ändert es für Generieren **und** Redigieren. Der
   fal.ai-Retry bei HTTP 400/422 darf die Quellbilder niemals verwerfen, sonst
   wird aus einem Edit klammheimlich eine Neugenerierung.
+
+## Git-Historie: Stand und Fortsetzung
+
+Upstream-Commit: `74c0b3f` („Make the virtual git behave like real git"),
+65 Dateien, ~4300 Zeilen. Bewusst in zwei Hälften geteilt.
+
+**Fertig (10.29.0, rein additiv):**
+
+- Fundament: `args.ts`, `revisions.ts`, `history.ts`, `pretty.ts`,
+  `diffing.ts`, `refUtils.ts`
+- Lesebefehle: `rev-list`, `ls-tree`, `merge-base`, `cat-file`, `shortlog`,
+  `grep`, `blame`, `describe`
+- `ShellCommandResult.stdoutKind` + `toLatin1()` (optional, additiv)
+- Testumgebung: `src/test/HostFS.ts`, `src/test/gitShell.ts`
+
+**Offen (3b) — hier liegt das eigentliche Risiko:**
+
+- `threeWay.ts` (braucht `node-diff3`, fehlt noch als Dependency),
+  `pick.ts`, `worktree.ts`, `sequencer.ts`
+- Umbau der **bestehenden** Befehle: `checkout`, `merge`, `reset`, `restore`,
+  `stash`, `revert`, `switch`, `branch`, `log`, `diff`, `show`, `status`,
+  `commit`, `add`, `rm`, `mv`, `tag`, `remote`, `init`, `config`, `fetch`
+- `git.ts` (`Git`-Klasse): Commit auf detached HEAD, Co-Author-Idempotenz
+- Erst danach steht „restore/undo/merge-conflict recovery" wirklich bereit.
+
+**Fallstricke für 3b:**
+
+- Marlowe's Shell kennt **kein `printf`** (Upstream-Tests nutzen es). Tests
+  mit `echo -e` schreiben; Heredocs und Redirections funktionieren.
+- `diff` ist auf `^8.0.4` festgelegt (Upstream-Version). `diff@9` hat eine
+  andere `structuredPatch`-Signatur.
+- Marlowe's `Git`-Klasse hat alle nötigen Methoden (`resolveRef`, `expandOid`,
+  `readObject`, `readTree`, `readBlob`, `walk`, `listRefs`) — der Port
+  blockiert dort nicht.
+- `ShellTool.getCommandNames()` und `names.ts` listen nur `git`, nicht die
+  Subcommands — neue Subcommands ändern den Systemprompt also nicht.
 
 
