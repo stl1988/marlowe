@@ -1,5 +1,17 @@
 # Changelog
 
+## [10.31.0] - 2026-12-14
+
+### Added
+- **A snapshot area of its own, next to Deploy**: a third toolbar button (camera icon, beside sync and deploy) opens the project's version history instead of burying snapshots inside the deploy dialog. Snapshots answer a different question from deploying — "what did this look like before?" rather than "put it live" — so they no longer share a control.
+- **Snapshot history**: every snapshot ever published for the site, newest first, with when it was taken, how many files it captured, its site version hash, and a one-click link to open that exact version. `useSnapshots` reads them back from the relays as NIP-5A kind 5128 events filtered by the site's `a` tag — nothing extra is stored, because every snapshot already is a public event.
+- **The history finds the right site**: it resolves the site the same way a deploy would, preferring the subdomain a gateway claimed (from the project's deploy record) and falling back to the `.nsite` d-tag, and it points links at the same gateway the deploy path uses.
+
+### Changed
+- **The snapshot list is honest about relay storage**: an empty result says "no snapshots yet" and a note explains that snapshots are read back from relays, so a very old one may no longer be stored anywhere. A relay failure is reported as a failed load with a refresh, never as "no snapshots".
+
+All new strings are translated in the 12 UI languages, including Polish's `_few`/`_many` plural forms.
+
 ## [10.30.0] - 2026-12-14
 
 ### Added

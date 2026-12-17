@@ -21,6 +21,7 @@ import { DuplicateProjectDialog } from '@/components/DuplicateProjectDialog';
 import { GitStatusIndicator } from '@/components/GitStatusIndicator';
 import { GitSyncButton } from '@/components/git-sync';
 import { DeployButton } from '@/components/deploy/DeployButton';
+import { SnapshotButton } from '@/components/deploy/SnapshotButton';
 import { useBuildProject } from '@/hooks/useBuildProject';
 import { useIsProjectPreviewable } from '@/hooks/useIsProjectPreviewable';
 import { useConsoleError } from '@/hooks/useConsoleError';
@@ -242,9 +243,15 @@ export function ProjectView() {
                     projectName={project.name}
                     disabled={isAnyLoading}
                   />
+                  <SnapshotButton
+                    projectId={project.id}
+                    projectName={project.name}
+                    disabled={isAnyLoading}
+                  />
                 </>
               ) : (
                 <>
+                  <Skeleton className="h-8 w-8 rounded" />
                   <Skeleton className="h-8 w-8 rounded" />
                   <Skeleton className="h-8 w-8 rounded" />
                 </>
@@ -481,9 +488,15 @@ export function ProjectView() {
                             projectName={project.name}
                             disabled={isAnyLoading}
                           />
+                          <SnapshotButton
+                            projectId={project.id}
+                            projectName={project.name}
+                            disabled={isAnyLoading}
+                          />
                         </>
                       ) : (
                         <>
+                          <Skeleton className="h-8 w-8 rounded" />
                           <Skeleton className="h-8 w-8 rounded" />
                           <Skeleton className="h-8 w-8 rounded" />
                         </>

@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.30.0)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.31.0)
 
 ## Die Regeln
 
@@ -118,6 +118,14 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   Snapshot, der vollständig aussah und beim Aufruf „Bad Gateway: Unable to
   retrieve the requested file from storage servers" lieferte. Wer die
   Snapshot-Logik anfasst, muss diese Prüfung erhalten.
+- **Snapshot-Historie** (10.31.0): eigener Toolbar-Button
+  (`src/components/deploy/SnapshotButton.tsx`) neben Sync und Deploy.
+  `useSnapshots` liest kind-5128-Events per `#a`-Tag von den Relays — es gibt
+  keinen lokalen Speicher, weil jeder Snapshot bereits ein öffentliches Event
+  ist. Die Site-Kennung wird **wie beim Deploy** ermittelt: zuerst die
+  geclaimte Subdomain aus dem Projekt-Deploy-Record, dann das `.nsite`-d-Tag.
+  Wer hier etwas ändert, muss beide Quellen erhalten, sonst findet die Historie
+  bei npanel-Deploys nichts.
 - **`DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol'`** und
   `DEFAULT_NSITE_PROVIDER.gateway = 'nsite.lol'`; `migrateDeployProvider()`
   zieht einen unveränderten `shakespeare.to`-Default mit und lässt eine
