@@ -107,8 +107,6 @@ interface NpanelFormData {
   siteDescription: string;
   /** Publish a NIP-5A snapshot (kind 5128) alongside the manifest. */
   publishSnapshot: boolean;
-  /** Publish only the snapshot, without republishing the site. */
-  snapshotOnly: boolean;
 }
 
 interface NsiteFormData {
@@ -118,8 +116,6 @@ interface NsiteFormData {
   dTag: string;
   /** Publish a NIP-5A snapshot (kind 5128) alongside the manifest. */
   publishSnapshot: boolean;
-  /** Publish only the snapshot, without republishing the site. */
-  snapshotOnly: boolean;
 }
 
 interface NetlifyFormData {
@@ -225,7 +221,6 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     siteTitle: projectName || projectId,
     siteDescription: '',
     publishSnapshot: false,
-    snapshotOnly: false,
   });
   const [nsiteForm, setNsiteForm] = useState<NsiteFormData>({
     siteType: 'named',
@@ -233,7 +228,6 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     siteDescription: '',
     dTag: '',
     publishSnapshot: false,
-    snapshotOnly: false,
   });
   const [netlifyForm, setNetlifyForm] = useState<NetlifyFormData>({
     siteId: '',
@@ -335,7 +329,6 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           siteDescription: npanelForm.siteDescription || undefined,
           sourceUrl,
           publishSnapshot: npanelForm.publishSnapshot,
-          snapshotOnly: npanelForm.snapshotOnly,
         });
       } else if (selectedProvider.type === 'nsite') {
         const nsiteProvider = selectedProvider;
@@ -361,7 +354,6 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           // Root site: no siteIdentifier → kind 15128; Named site: pass dTag → kind 35128
           siteIdentifier: nsiteForm.siteType === 'named' ? (nsiteForm.dTag || undefined) : undefined,
           publishSnapshot: nsiteForm.publishSnapshot,
-          snapshotOnly: nsiteForm.snapshotOnly,
         });
       } else if (selectedProvider.type === 'netlify') {
         const netlifyProvider = selectedProvider;
@@ -693,21 +685,12 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
           savedSiteTitle={saved?.siteTitle}
           savedSiteDescription={saved?.siteDescription}
           publishSnapshot={npanelForm.publishSnapshot}
-          snapshotOnly={npanelForm.snapshotOnly}
           savedPublishSnapshot={saved?.publishSnapshot}
           onSubdomainChange={handleNpanelSubdomainChange}
           onSiteTitleChange={handleNpanelSiteTitleChange}
           onSiteDescriptionChange={handleNpanelSiteDescriptionChange}
           onPublishSnapshotChange={(enabled) =>
-            setNpanelForm((prev) => ({
-              ...prev,
-              publishSnapshot: enabled,
-              // Snapshot-only has no meaning without a snapshot to begin with.
-              snapshotOnly: enabled ? prev.snapshotOnly : false,
-            }))
-          }
-          onSnapshotOnlyChange={(enabled) =>
-            setNpanelForm((prev) => ({ ...prev, snapshotOnly: enabled }))
+            setNpanelForm((prev) => ({ ...prev, publishSnapshot: enabled }))
           }
           onValidationChange={handleNpanelValidationChange}
           onTakeBackSites={() => setMigratingProvider(npanelProvider)}
@@ -779,21 +762,12 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
             savedSiteTitle={savedSiteTitle}
             savedSiteDescription={savedSiteDescription}
             publishSnapshot={nsiteForm.publishSnapshot}
-            snapshotOnly={nsiteForm.snapshotOnly}
             savedPublishSnapshot={legacy?.publishSnapshot}
             onSiteTypeChange={handleNsiteSiteTypeChange}
             onSiteTitleChange={handleNsiteSiteTitleChange}
             onSiteDescriptionChange={handleNsiteSiteDescriptionChange}
             onPublishSnapshotChange={(enabled) =>
-              setNsiteForm((prev) => ({
-                ...prev,
-                publishSnapshot: enabled,
-                // Snapshot-only has no meaning without a snapshot to begin with.
-                snapshotOnly: enabled ? prev.snapshotOnly : false,
-              }))
-            }
-            onSnapshotOnlyChange={(enabled) =>
-              setNsiteForm((prev) => ({ ...prev, snapshotOnly: enabled }))
+              setNsiteForm((prev) => ({ ...prev, publishSnapshot: enabled }))
             }
           />
           {nsiteVfsConfig && (
@@ -922,11 +896,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
         <div className="space-y-4">
           <Alert>
             <Rocket className="h-4 w-4" />
-            <AlertDescription>
-              {deployResult.metadata?.snapshotOnly === true
-                ? t('deploySnapshotOnlySuccess')
-                : t('deploySuccess')}
-            </AlertDescription>
+            <AlertDescription>{t('deploySuccess')}</AlertDescription>
           </Alert>
 
           <div className="space-y-2">

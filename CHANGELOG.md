@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.31.1] - 2026-12-14
+
+### Changed
+- **Taking a snapshot moved into the snapshot button**: the deploy dialog no longer has a "Snapshot only" switch. Both halves of snapshots — saving the current build as a version, and reading back the versions already saved — now live together behind the camera button next to Deploy, where they belong. The new "Take snapshot" control says "Save version", shows the actual error if one occurs, and refreshes the history on success.
+- **The snapshot is recorded by the same adapter a deploy uses**, with `snapshotOnly`. That keeps the recorded version byte-identical to what a deploy would publish — including `ensureBlobsAvailable`, which is what stops a snapshot whose files are not actually on any Blossom server.
+- **"Keep a version snapshot" stays in the deploy dialog**: that switch is about a deploy *also* recording a version, which is a different choice from taking one on its own.
+
+### Fixed
+- **The switch no longer has a nested second switch** inside it, so the deploy form's snapshot control is back to a single, unambiguous toggle.
+
 ## [10.31.0] - 2026-12-14
 
 ### Added

@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.31.0)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.31.1)
 
 ## Die Regeln
 
@@ -126,6 +126,12 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   geclaimte Subdomain aus dem Projekt-Deploy-Record, dann das `.nsite`-d-Tag.
   Wer hier etwas ändert, muss beide Quellen erhalten, sonst findet die Historie
   bei npanel-Deploys nichts.
+- **Snapshot-Erstellung liegt seit 10.31.1 ebenfalls dort** („Take snapshot"),
+  nicht mehr im Deploy-Dialog. Der Aufruf nutzt denselben `NsiteAdapter` mit
+  `snapshotOnly: true`, damit der erfasste Build bit-identisch zu einem Deploy
+  ist — inklusive `ensureBlobsAvailable()`. Im Deploy-Dialog bleibt nur
+  „Keep a version snapshot" (Deploy **plus** Snapshot), das ist eine andere
+  Entscheidung als ein Snapshot allein.
 - **`DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol'`** und
   `DEFAULT_NSITE_PROVIDER.gateway = 'nsite.lol'`; `migrateDeployProvider()`
   zieht einen unveränderten `shakespeare.to`-Default mit und lässt eine
