@@ -96,7 +96,7 @@ function SnapshotPanel({ projectId, projectName }: { projectId: string; projectN
   const { settings } = useDeploySettings();
   const { user } = useCurrentUser();
   const { nostr } = useNostr();
-  const git = useGit();
+  const { git } = useGit();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 

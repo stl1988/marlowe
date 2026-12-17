@@ -1,5 +1,10 @@
 # Changelog
 
+## [10.31.2] - 2026-12-14
+
+### Fixed
+- **Taking a snapshot failed with `git.getRemoteURL is not a function`**: `useGit()` returns `{ git }`, not a `Git` instance, and the new snapshot panel destructured it wrongly. Every other hook in the panel (`useFS`, `useNostr`, `useCurrentUser`, `useToast`) returns its value directly, so the one wrapper hook was the odd one out — and the mistake only surfaced when the button was actually pressed, because the wrong value was never *used* until then.
+
 ## [10.31.1] - 2026-12-14
 
 ### Changed

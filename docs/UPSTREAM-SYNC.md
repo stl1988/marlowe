@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.31.1)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.31.2)
 
 ## Die Regeln
 
@@ -98,6 +98,13 @@ Prüfung gegen die Upstream-Historie als deutlich größer erkannt:
   aus, obwohl die Pipeline unberührt war. Erste Frage bei einem stummen oder
   fehlschlagenden Build: welche Datei wurde gerade angefasst? Nicht: hängt es?
   Neue Typreferenzen deshalb per `grep` prüfen, bevor gebaut wird.
+- **Hook-Rückgabeformen prüfen, nicht annehmen.** `useGit()` liefert
+  `{ git }`, die meisten anderen Hooks (`useFS`, `useNostr`, `useCurrentUser`,
+  `useToast`) liefern ihren Wert direkt. In 10.31.2 wurde `const git =
+  useGit()` geschrieben, was erst beim Klick als
+  „git.getRemoteURL is not a function" auffiel — der Build sah nichts davon,
+  weil der falsche Wert bis dahin nur weitergereicht wurde. Beim Schreiben
+  eines neuen Hooks die Signatur nachsehen.
 
 ## Nicht-Upstream-Arbeit (Marlowe-eigen)
 
