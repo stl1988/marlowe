@@ -3,7 +3,7 @@
   "description": "Build custom apps with AI assistance using Marlowe, an open-source development environment based on Shakespeare",
   "homepage": "https://shakespeare.diy",
   "license": "AGPL-3.0-or-later",
-  "version": "10.29.0",
+  "version": "10.30.0",
   "type": "module",
   "author": {
     "name": "shakespeare.diy",
@@ -89,6 +89,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "^0.562.0",
     "mime": "^4.1.0",
+    "node-diff3": "^3.2.1",
     "nostr-tools": "^2.15.2",
     "nunjucks": "^3.2.4",
     "openai": "^6.16.0",

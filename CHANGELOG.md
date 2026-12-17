@@ -1,5 +1,23 @@
 # Changelog
 
+## [10.30.0] - 2026-12-14
+
+### Added
+- **Restore, undo and conflict recovery work like real git** (second half of Shakespeare 9.22.0's history overhaul): `git restore`, `git checkout <commit> -- <file>`, `git reset --soft/--mixed/--hard/--merge/--keep`, `git switch`, `git merge`, `git stash`, `git revert` and `git cherry-pick` were rebuilt on a shared worktree layer, so the agent can now actually put a file back the way it was, undo a change, and get out of a conflicted state instead of getting stuck.
+- **`worktree.ts`**: one implementation of repository paths and pathspecs, `git status`'s staged/unstaged/untracked matrix, tree switching, index syncing and HEAD reflog entries. It also re-hashes files whose mtime says they could be "racily clean", which is why a same-second edit no longer looks unchanged.
+- **`threeWay.ts`**: a real line-based three-way merge (`node-diff3`) with git's conflict markers, modify/delete and add/add conflicts, binary-file detection, and the "your local changes would be overwritten" pre-flight check.
+- **`pick.ts` / `cherry-pick.ts` / `sequencer.ts`**: cherry-pick and revert with the `.git` state files (`MERGE_MSG`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `MERGE_HEAD`) that make `--continue` and `--abort` work across separate commands.
+- **`git clean`**: removing untracked files, with the dry-run and ignored-file options.
+
+### Changed
+- **`Git.commit` behaves like git**: the co-author trailer is no longer added twice (amended and replayed commits), a caller may supply its own author and committer so replayed commits keep their original author, and a commit on a detached HEAD is written to `HEAD` rather than to a ref named after its object id.
+- **The rebuilt commands share one code path for status, pathspecs and index writes**, so `git status`, `git checkout`, `git restore` and `git reset` can no longer disagree about what has changed.
+
+### Notes
+- **Marlowe's divergence protection is intact**: `Git.push` still fetches and refuses to overwrite unseen commits via `assertFastForward` / `GitDivergedError`. Upstream has no such check — it was deliberately kept.
+- **`node-diff3` needed a subpath import** (`node-diff3/src/diff3.mjs`): its package `exports` map points at an IIFE bundle that only puts its functions on `globalThis`, so `import { diff3Merge }` from the bare specifier fails under esm.sh. Recorded in `docs/UPSTREAM-SYNC.md` so it is not rediscovered.
+- **This is the half that touches existing commands**, so it is the one worth testing by hand: `git status`, `commit`, `checkout`, `branch` and the agent's normal build/deploy flow all run through rebuilt code now.
+
 ## [10.29.0] - 2026-12-14
 
 ### Added

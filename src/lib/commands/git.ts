@@ -39,6 +39,8 @@ import { GitShortlogCommand } from "./git/shortlog";
 import { GitGrepCommand } from "./git/grep";
 import { GitBlameCommand } from "./git/blame";
 import { GitDescribeCommand } from "./git/describe";
+import { GitCleanCommand } from "./git/clean";
+import { GitCherryPickCommand } from "./git/cherry-pick";
 
 export interface GitSubcommand {
   name: string;
@@ -123,6 +125,8 @@ export class GitCommand implements ShellCommand {
     this.registerSubcommand(new GitGrepCommand(subcommandOptions));
     this.registerSubcommand(new GitBlameCommand(subcommandOptions));
     this.registerSubcommand(new GitDescribeCommand(subcommandOptions));
+    this.registerSubcommand(new GitCleanCommand(subcommandOptions));
+    this.registerSubcommand(new GitCherryPickCommand(subcommandOptions));
   }
 
   private registerSubcommand(subcommand: GitSubcommand): void {

@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.29.0)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.30.0)
 
 ## Die Regeln
 
@@ -53,7 +53,7 @@ Legende: ✅ portiert · 🔜 geplant · ⏸️ zurückgestellt · ❌ bewusst n
 | 9.19.0 | Copy-Button in Chat-Nachrichten | ✅ | 10.26.0 |
 | 9.15.0 | Zap-Betrag vor Zahlung prüfen (`bolt11.ts`, `lnurlPay.ts`) | ✅ | 10.26.0 |
 | 9.22.0 | Bilder redigieren (`edit_image`) | ✅ | 10.28.0 |
-| 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | 🚧 3a fertig | 10.29.0 |
+| 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | ✅ | 10.29.0 / 10.30.0 |
 | 9.21.2 | Prompt-Caching (statischer Systemprompt + Reminder) | 🔜 | |
 | 9.19.0 | Nachrichten-Queue | 🔜 | |
 | 9.18.0 | Deploys im Hintergrund + Fortschritt + Abbrechen | 🔜 | |
@@ -143,26 +143,35 @@ Upstream-Commit: `74c0b3f` („Make the virtual git behave like real git"),
 - `ShellCommandResult.stdoutKind` + `toLatin1()` (optional, additiv)
 - Testumgebung: `src/test/HostFS.ts`, `src/test/gitShell.ts`
 
-**Offen (3b) — hier liegt das eigentliche Risiko:**
+**Fertig (10.30.0, die riskante Hälfte):**
 
-- `threeWay.ts` (braucht `node-diff3`, fehlt noch als Dependency),
-  `pick.ts`, `worktree.ts`, `sequencer.ts`
-- Umbau der **bestehenden** Befehle: `checkout`, `merge`, `reset`, `restore`,
-  `stash`, `revert`, `switch`, `branch`, `log`, `diff`, `show`, `status`,
-  `commit`, `add`, `rm`, `mv`, `tag`, `remote`, `init`, `config`, `fetch`
-- `git.ts` (`Git`-Klasse): Commit auf detached HEAD, Co-Author-Idempotenz
-- Erst danach steht „restore/undo/merge-conflict recovery" wirklich bereit.
+- Neue Blattdateien: `worktree.ts` (Status-Matrix, Pathspecs, Tree-Switch,
+  Index-Sync, Reflog, Racily-Clean-Rehash), `threeWay.ts` (3-Wege-Merge mit
+  Konfliktmarkern), `sequencer.ts` (MERGE_MSG/CHERRY_PICK_HEAD/…),
+  `pick.ts`, `cherry-pick.ts`, `clean.ts`
+- Umgebaute Befehle: `checkout`, `restore`, `switch`, `reset`, `merge`,
+  `stash`, `revert`, `status`, `commit`, `add`, `rm`, `mv`, `branch`, `tag`,
+  `log`, `diff`, `show`, `remote`, `init`, `config`, `fetch`, `pull`, `push`,
+  `clone`, `ls-files`, `rev-parse`
+- `Git.commit`: Co-Author idempotent, `author`/`committer` durchreichbar,
+  detached HEAD schreibt auf `HEAD`
 
-**Fallstricke für 3b:**
+**Fallstricke, die beim nächsten Mal Zeit sparen:**
 
+- **`node-diff3` braucht den Subpfad-Import** `node-diff3/src/diff3.mjs`.
+  Der `exports`-Map-Eintrag zeigt auf ein IIFE-Bundle, das seine Funktionen
+  nur auf `globalThis` ablegt — `import { diff3Merge } from 'node-diff3'`
+  scheitert unter esm.sh mit „No matching export".
 - Marlowe's Shell kennt **kein `printf`** (Upstream-Tests nutzen es). Tests
   mit `echo -e` schreiben; Heredocs und Redirections funktionieren.
 - `diff` ist auf `^8.0.4` festgelegt (Upstream-Version). `diff@9` hat eine
   andere `structuredPatch`-Signatur.
-- Marlowe's `Git`-Klasse hat alle nötigen Methoden (`resolveRef`, `expandOid`,
-  `readObject`, `readTree`, `readBlob`, `walk`, `listRefs`) — der Port
-  blockiert dort nicht.
-- `ShellTool.getCommandNames()` und `names.ts` listen nur `git`, nicht die
-  Subcommands — neue Subcommands ändern den Systemprompt also nicht.
+- **Marlowe-Eigenheit bewahren:** `Git.push` prüft per `assertFastForward`
+  und wirft `GitDivergedError`, wenn der Remote neuere Commits hat. Upstream
+  hat das nicht. Beim Portieren von `git.ts` nicht verlieren.
+- `git clean` und `git cherry-pick` mussten von Hand in die Registry
+  (`commands/git.ts`); Upstream registriert 37 Subcommands, wir auch.
+- `GitCommitTool` nutzt `git.statusMatrix` direkt am Shell-Befehl vorbei —
+  der Umbau von `status.ts` betrifft es nicht.
 
 
