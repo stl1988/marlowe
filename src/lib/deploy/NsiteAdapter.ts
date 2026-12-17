@@ -709,6 +709,84 @@ export class NsiteAdapter implements DeployAdapter {
   }
 
   /**
+   * Make sure every file's blob is retrievable from at least one server.
+   *
+   * A snapshot names blobs by hash; it does not carry them. Taking a snapshot
+   * of a build whose files were never uploaded — or whose earlier upload only
+   * partly succeeded — produces a manifest that reads as complete and fails on
+   * first request with "Bad Gateway: Unable to retrieve the requested file from
+   * storage servers". Checking here turns that into either a working snapshot or
+   * a clear error before anything is signed.
+   *
+   * Only genuinely missing blobs are uploaded, and each one is signed in a
+   * batch of {@link UPLOAD_AUTH_BATCH_SIZE}, so a snapshot of an unchanged site
+   * costs no uploads and no signer calls at all.
+   */
+  private async ensureBlobsAvailable(files: FileEntry[], serverBases: string[]): Promise<number> {
+    if (serverBases.length === 0) {
+      throw new Error('No Blossom servers are configured, so a snapshot could not be served.');
+    }
+
+    // Which of a file's candidate servers already hold it. A blob only needs to
+    // exist on one server for the site to load, because every server is listed
+    // as a hint in the manifest.
+    const present = new Map<string, boolean>();
+
+    await runConcurrent(files, UPLOAD_CONCURRENCY, async (file) => {
+      for (const serverBase of serverBases) {
+        if (await blobExistsOnServer(serverBase, file.sha256)) {
+          present.set(file.sha256, true);
+          return;
+        }
+      }
+    });
+
+    const missing = files.filter(f => !present.has(f.sha256));
+    if (missing.length === 0) return 0;
+
+    // Sign batched auth tokens for just the missing blobs.
+    const authTokenMap = new Map<string, string>();
+    for (let i = 0; i < missing.length; i += UPLOAD_AUTH_BATCH_SIZE) {
+      const batch = missing.slice(i, i + UPLOAD_AUTH_BATCH_SIZE);
+      const hashes = batch.map(f => f.sha256);
+      const authHeader = await createBatchUploadAuth(this.signer, hashes);
+      for (const hash of hashes) authTokenMap.set(hash, authHeader);
+    }
+
+    const uploadFailures = new Map<string, string[]>();
+
+    await Promise.all(
+      serverBases.map(serverBase =>
+        runConcurrent(missing, UPLOAD_CONCURRENCY, async (file) => {
+          const authHeader = authTokenMap.get(file.sha256);
+          if (!authHeader) return;
+          const attempt = await uploadToServer(serverBase, file, authHeader);
+          if (attempt.ok) {
+            present.set(file.sha256, true);
+          } else {
+            const list = uploadFailures.get(file.path) ?? [];
+            list.push(`${serverBase}: ${attempt.reason ?? 'unknown error'}`);
+            uploadFailures.set(file.path, list);
+          }
+        }),
+      ),
+    );
+
+    const stillMissing = missing.filter(f => !present.has(f.sha256));
+    if (stillMissing.length > 0) {
+      const details = stillMissing
+        .map(f => `${f.path} (${formatBytes(f.data.byteLength)}) — ${(uploadFailures.get(f.path) ?? []).join('; ')}`)
+        .join('\n');
+      throw new Error(
+        `Cannot snapshot this build: ${stillMissing.length} file(s) are not on any Blossom server, ` +
+        `and uploading them failed:\n${details}`,
+      );
+    }
+
+    return missing.length;
+  }
+
+  /**
    * Publish a snapshot of the current dist/ without deploying the site.
    *
    * Everything a snapshot records — the `path` tags, the aggregate hash, the
@@ -726,6 +804,16 @@ export class NsiteAdapter implements DeployAdapter {
     const pubkey = await this.signer.getPublicKey();
     const npub = nip19.npubEncode(pubkey);
 
+    const serverBases = this.blossomServers.map(s => s.replace(/\/$/, ''));
+
+    // ── Make sure every blob is actually retrievable ──────────────────────────
+    // A snapshot only names files; it does not carry them. If a blob is missing
+    // from every server — the project was never deployed, the build changed, or
+    // an earlier upload quietly failed — the gateway answers a reader with
+    // "Bad Gateway: Unable to retrieve the requested file from storage servers".
+    // So check first, and upload only what is genuinely absent.
+    const uploadedCount = await this.ensureBlobsAvailable(files, serverBases);
+
     const pathTags: string[][] = files.map(f => ['path', f.path, f.sha256]);
 
     // Same SPA fallback rule as a full deploy, so the aggregate hash of a
@@ -735,7 +823,6 @@ export class NsiteAdapter implements DeployAdapter {
       pathTags.push(['path', '/404.html', indexFile.sha256]);
     }
 
-    const serverBases = this.blossomServers.map(s => s.replace(/\/$/, ''));
     const serverTags: string[][] = serverBases.map(url => ['server', url]);
     const relayTags: string[][] = this.relayUrls.map(url => ['relay', url]);
     const aggregateHash = await computeAggregateHash(pathTags);
@@ -786,6 +873,8 @@ export class NsiteAdapter implements DeployAdapter {
         siteIdentifier: this.siteIdentifier,
         canonicalUrl: siteUrl,
         filesPublished: files.length,
+        /** Blobs that had to be uploaded because no server held them yet. */
+        filesUploaded: uploadedCount,
         skippedFiles,
         snapshot: {
           eventId: snapshotEvent.id,

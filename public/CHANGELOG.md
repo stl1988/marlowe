@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.28.1] - 2026-12-14
+
+### Fixed
+- **Snapshot-only deploys produced snapshots that served nothing**: a snapshot names files by hash but does not carry them, and `publishOnlySnapshot()` published it without checking that the blobs were actually uploaded. For a build that had never been deployed — or one whose earlier upload only partly succeeded — the manifest read as complete while the gateway answered every request with "Bad Gateway: Unable to retrieve the requested file from storage servers". The adapter now checks all configured Blossom servers first and uploads only the blobs that are genuinely absent (batched auth tokens, no signer calls at all when everything is already there). If a blob still cannot be uploaded, the snapshot is refused with a per-file, per-server reason instead of publishing something broken.
+- **Reported uploads in the snapshot-only result**: `metadata.filesUploaded` says how many blobs had to be uploaded, so "Snapshot only" no longer uploads silently behind the user's back.
+
+A regression suite (`NsiteAdapter.snapshot.test.ts`) covers the four cases: uploads a missing blob, uploads nothing when all blobs are reachable, refuses to publish when a blob cannot be served, and checks every configured server before uploading again.
+
 ## [10.28.0] - 2026-12-14
 
 ### Added

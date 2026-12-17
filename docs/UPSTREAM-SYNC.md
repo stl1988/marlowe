@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.28.0)
+- **Letzte Aktualisierung**: 2026-12-14 (Marlowe 10.28.1)
 
 ## Die Regeln
 
@@ -111,7 +111,13 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   explizit `DEFAULT_SNAPSHOT_GATEWAY` (`nsite.lol`), sofern nichts anderes
   konfiguriert ist. Ein Test hält das fest.
 - **`snapshotOnly`** (10.27.0): Snapshot ohne Redeploy über
-  `NsiteAdapter.publishOnlySnapshot()` — kein Upload, kein neues Manifest.
+  `NsiteAdapter.publishOnlySnapshot()` — kein neues Manifest.
+  **Ein Snapshot benennt Blobs, er enthält sie nicht** (10.28.1): deshalb
+  prüft `ensureBlobsAvailable()` zuerst alle konfigurierten Blossom-Server und
+  lädt nur wirklich fehlende Blobs nach. Ohne diese Prüfung entstand ein
+  Snapshot, der vollständig aussah und beim Aufruf „Bad Gateway: Unable to
+  retrieve the requested file from storage servers" lieferte. Wer die
+  Snapshot-Logik anfasst, muss diese Prüfung erhalten.
 - **`DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol'`** und
   `DEFAULT_NSITE_PROVIDER.gateway = 'nsite.lol'`; `migrateDeployProvider()`
   zieht einen unveränderten `shakespeare.to`-Default mit und lässt eine
