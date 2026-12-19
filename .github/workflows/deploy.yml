@@ -42,9 +42,9 @@ jobs:
           if ! npm ci --no-audit --no-fund 2>npm-ci-error.log; then
             cat npm-ci-error.log
             # Surface npm's own message as an annotation, where it is readable
-            # without admin access to the job log.
-            MESSAGE=$(tail -c 900 npm-ci-error.log | tr '\n' ' ')
-            echo "::error title=npm ci failed::$MESSAGE"
+            # without admin access to the job log. npm prints the cause first
+            # and the usage block last, so take the head, not the tail.
+            echo "::error title=npm $(npm -v) on node $(node -v)::$(head -c 1800 npm-ci-error.log | tr '\n' ' ')"
             exit 1
           fi
 

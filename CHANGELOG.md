@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.31.5] - 2026-12-19
+
+### Changed
+- **The npm diagnostic now reads the top of the error, not the bottom**: the annotation from 10.31.4 arrived intact but contained only npm's usage block, because npm prints the cause first and `Usage:` last — and the step was taking the tail. It now emits the first 1800 characters and puts the npm/Node versions in the annotation title, which is what identifies the failure.
+
+### Notes
+- **Confirmed from the 10.31.4 run** (`e7d047b`): `npm ci` fails while *parsing its own arguments* — the captured text is `npm error Usage: npm error npm ci …`, i.e. npm rejected the command line itself rather than finding a problem with the lockfile or the registry. That is consistent with the one-second failure and with every later step being skipped.
+- **Next run identifies the exact cause**: the head of npm's message names the offending argument.
+
 ## [10.31.4] - 2026-12-18
 
 ### Changed
