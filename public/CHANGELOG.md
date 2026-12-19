@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.31.4] - 2026-12-18
+
+### Changed
+- **All three workflows now print npm's own error message as an annotation**: `npm ci` fails within about a second in `Test`, `Pages` and `Android APK`, and every later step is skipped, but the job log needs admin rights to read. Each install step now captures stderr and re-emits the last part as `::error title=npm ci failed::…`, which is readable through the Actions check-run API.
+
+### Notes
+- **10.31.3's `--no-audit --no-fund` did not fix it.** The run for that commit still failed at `npm ci` in one second, so the audit round-trip was not the cause. That change is kept (it removes work with no observable result) but is not the fix.
+- **The lockfile was checked exhaustively and is not the cause**: dependency names *and* version ranges match `package.json` exactly (95/95 production, 33/33 dev), all 1239 entries carry `resolved` + `integrity`, all 61 platform-specific entries are `optional`, there are no duplicate `node_modules` keys, and no `file:`/`link:`/`overrides` anywhere. The `@jsr` tarball also resolves fine.
+- **Next step needs one CI run**: the annotation from this version carries npm's actual message, which is the only remaining way to identify the cause from outside the runner.
+
 ## [10.31.3] - 2026-12-18
 
 ### Fixed

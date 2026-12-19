@@ -38,7 +38,15 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: |
+          if ! npm ci --no-audit --no-fund 2>npm-ci-error.log; then
+            cat npm-ci-error.log
+            # Surface npm's own message as an annotation, where it is readable
+            # without admin access to the job log.
+            MESSAGE=$(tail -c 900 npm-ci-error.log | tr '\n' ' ')
+            echo "::error title=npm ci failed::$MESSAGE"
+            exit 1
+          fi
 
       - name: Build application
         run: npm run build
