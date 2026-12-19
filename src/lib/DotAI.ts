@@ -474,6 +474,52 @@ export class DotAI {
   }
 
   /**
+   * Read queued user messages from `.git/ai/QUEUE.json`.
+   *
+   * They were written while the AI was working and are replayed after a reload,
+   * so a message is not lost to a spinner or an accidental refresh.
+   */
+  async readQueue(): Promise<Array<{ id: string; content: unknown }>> {
+    try {
+      const queuePath = join(this.workingDir, ".git", "ai", "QUEUE.json");
+      const content = await this.fs.readFile(queuePath, "utf8");
+      const data = JSON.parse(content);
+      if (!Array.isArray(data)) return [];
+      return data.filter(
+        (entry): entry is { id: string; content: unknown } =>
+          !!entry && typeof entry.id === 'string' && entry.content !== undefined,
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Write queued user messages to `.git/ai/QUEUE.json`, removing the file when
+   * the queue is empty so a finished project carries no leftover state.
+   */
+  async writeQueue(queue: Array<{ id: string; content: unknown }>): Promise<void> {
+    const aiDir = join(this.workingDir, ".git", "ai");
+    const queuePath = join(aiDir, "QUEUE.json");
+
+    try {
+      if (queue.length === 0) {
+        try {
+          await this.fs.unlink(queuePath);
+        } catch {
+          // Already gone — nothing to clean up.
+        }
+        return;
+      }
+
+      await this.fs.mkdir(aiDir, { recursive: true });
+      await this.fs.writeFile(queuePath, JSON.stringify(queue, null, 2) + "\n");
+    } catch (error) {
+      console.warn(`Failed to write .git/ai/QUEUE.json file: ${error}`);
+    }
+  }
+
+  /**
    * Read the economy mode setting from .git/shakespeare/settings.json.
    * @returns true if economy mode is enabled, false otherwise (default: false)
    */

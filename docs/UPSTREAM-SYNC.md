@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-18 (Marlowe 10.32.0)
+- **Letzte Aktualisierung**: 2026-12-19 (Marlowe 10.33.0)
 
 ## Die Regeln
 
@@ -55,7 +55,7 @@ Legende: ✅ portiert · 🔜 geplant · ⏸️ zurückgestellt · ❌ bewusst n
 | 9.22.0 | Bilder redigieren (`edit_image`) | ✅ | 10.28.0 |
 | 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | ✅ | 10.29.0 / 10.30.0 |
 | 9.21.2 | Prompt-Caching (statischer Systemprompt + Reminder) | ✅ (Opt-in) | 10.32.0 |
-| 9.19.0 | Nachrichten-Queue | 🔜 | |
+| 9.19.0 | Nachrichten-Queue | ✅ | 10.33.0 |
 | 9.18.0 | Deploys im Hintergrund + Fortschritt + Abbrechen | 🔜 | |
 | 9.18.0 | Preview-Signer (NIP-07 im iframe) | 🔜 | |
 | 9.21.2 | Lockfile-Support (npm/pnpm/yarn/bun) | 🔜 | |
@@ -155,7 +155,26 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   gehört zum Promptfeld, nicht ins Projektmenü; wer ihn verschiebt, sollte
   beide Orte synchron halten.
 
-## Git-Historie: Stand und Fortsetzung
+## Fallstricke der Queue (10.33.0)
+
+Der Queue-Port ist der einzige, der den **Generierungs-Loop** berührt. Drei
+Dinge, die zusammengehören und leicht übersehen werden:
+
+1. **`stepCount = 0` beim Flush setzt auch die Loop-Guard-Zähler zurück.**
+   `buildsSinceChange` und `consoleReadsSinceChange` zählen über den ganzen
+   Lauf. Wer während einer Build-Schleife eine Nachricht tippt, bekommt sonst
+   den neuen Zug mit den alten Zählern und wird wegen „consecutive builds
+   without a change" abgeschossen, die im *letzten* Zug passiert sind.
+2. **Queue-Writes werden pro Projekt verkettet** (`queueWrites`-Map). Ein
+   einfaches `writeQueue()` bei jeder Änderung kann bei schnellem Tippen eine
+   ältere Queue nach einer neueren auf die Platte schreiben.
+3. **Beim Flush erst in die History, dann aus der Queue entfernen.** Andersherum
+   geht eine Nachricht bei einem Reload mitten im Flush verloren (oder wird
+   doppelt gesendet).
+
+Der Economy-Step-Cap (`ECONOMY_MAX_STEPS`) startet mit dem neuen Zug ebenfalls
+neu — das ist beabsichtigt, ein Nutzerzug verdient ein neues Budget.
+
 - **`DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol'`** und
   `DEFAULT_NSITE_PROVIDER.gateway = 'nsite.lol'`; `migrateDeployProvider()`
   zieht einen unveränderten `shakespeare.to`-Default mit und lässt eine

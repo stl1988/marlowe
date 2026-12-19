@@ -44,6 +44,18 @@ export type AIMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam | {
 /** Number of recent tool-result images re-sent to the model. */
 const MAX_TOOL_IMAGES = 3;
 
+/** A message written while the AI was working, waiting for its turn to end. */
+export interface QueuedMessage {
+  /** Stable id so a reload mid-flush cannot send it twice. */
+  id: string;
+  content: UserMessageContent;
+}
+
+/** The content a user message can carry. */
+export type UserMessageContent = string | Array<
+  OpenAI.Chat.Completions.ChatCompletionContentPartText | OpenAI.Chat.Completions.ChatCompletionContentPartImage
+>;
+
 /**
  * Remove `reasoning_content` from assistant messages before sending.
  *
@@ -216,6 +228,12 @@ export interface SessionState {
   };
   isLoading: boolean;
   sessionName: string;
+  /**
+   * Messages the user sent while the AI was working. They are added to the
+   * conversation once the current turn ends, so a thought is not lost to a
+   * spinner, and they survive a reload (persisted to `.git/ai/QUEUE.json`).
+   */
+  queuedMessages: QueuedMessage[];
   lastActivity: Date;
   abortController?: AbortController;
   totalCost?: number; // Total cost in USD for this session
@@ -234,6 +252,8 @@ export interface SessionManagerEvents {
   contextUsageUpdated: (projectId: string, inputTokens: number) => void;
   fileChanged: (projectId: string, filePath: string) => void;
   finishReasonChanged: (projectId: string, finishReason: string | null) => void;
+  /** The queue of messages waiting for the current turn to end changed. */
+  queueChanged: (projectId: string, queuedMessages: QueuedMessage[]) => void;
 }
 
 /**
@@ -242,6 +262,13 @@ export interface SessionManagerEvents {
  */
 export class SessionManager {
   private sessions = new Map<string, SessionState>();
+  /**
+   * Per-project write chains for the message queue.
+   *
+   * Each write waits for the previous one, so an older queue can never land on
+   * disk after a newer one when the user types quickly.
+   */
+  private queueWrites = new Map<string, Promise<void>>();
   private listeners: Partial<Record<keyof SessionManagerEvents, Set<(...args: unknown[]) => void>>> = {};
   private fs: JSRuntimeFS;
   private nostr: NPool;
@@ -303,6 +330,19 @@ export class SessionManager {
       console.warn('Failed to load session history:', error);
     }
 
+    // Messages queued before a reload are still waiting.
+    let queuedMessages: QueuedMessage[] = [];
+    try {
+      const dotAI = new DotAI(this.fs, `${this.getConfig().fsPathProjects}/${projectId}`);
+      const stored = await dotAI.readQueue();
+      queuedMessages = stored.map(({ id, content }) => ({
+        id,
+        content: content as UserMessageContent,
+      }));
+    } catch {
+      // No queue on disk — the normal case for a fresh session.
+    }
+
     const session = this.sessions.get(projectId) ?? {
       projectId,
       tools,
@@ -313,10 +353,13 @@ export class SessionManager {
       totalCost: 0,
       lastInputTokens: 0,
       lastFinishReason,
-      ...this.sessions.get(projectId),
       messages,
       sessionName,
+      queuedMessages,
     };
+    // An existing session keeps its queue, but a fresh one takes the one read
+    // from disk (which may be non-empty after a reload).
+    session.queuedMessages ??= queuedMessages;
 
     // Update session configuration
     session.projectId = projectId;
@@ -377,15 +420,83 @@ export class SessionManager {
    */
   async sendMessage(
     projectId: string,
-    content: string | Array<OpenAI.Chat.Completions.ChatCompletionContentPartText | OpenAI.Chat.Completions.ChatCompletionContentPartImage>,
+    content: UserMessageContent,
     providerModel: string
   ): Promise<void> {
     const session = this.sessions.get(projectId);
+    if (!session) return;
 
-    if (!session || session.isLoading) return;
+    // While the AI is working, the message waits instead of being dropped.
+    if (session.isLoading) {
+      this.queueMessage(projectId, content);
+      return;
+    }
 
+    // Messages left over from a turn that was stopped go first, in the order
+    // they were written.
+    await this.flushQueue(projectId);
     await this.addMessage(projectId, { role: 'user', content });
     await this.startGeneration(projectId, providerModel);
+  }
+
+  /**
+   * Queue a user message to be added once the current turn ends.
+   */
+  queueMessage(projectId: string, content: UserMessageContent): void {
+    const session = this.sessions.get(projectId);
+    if (!session) return;
+
+    this.setQueue(projectId, [...session.queuedMessages, { id: crypto.randomUUID(), content }]);
+  }
+
+  /** Remove a queued message before it is sent. */
+  removeQueuedMessage(projectId: string, id: string): void {
+    const session = this.sessions.get(projectId);
+    if (!session) return;
+
+    this.setQueue(projectId, session.queuedMessages.filter((message) => message.id !== id));
+  }
+
+  /**
+   * Replace a session's queue, notify listeners, and persist it.
+   *
+   * Writes are chained per project so they land in the order they were made;
+   * typing quickly can otherwise leave an older queue on disk.
+   */
+  private setQueue(projectId: string, queue: QueuedMessage[]): void {
+    const session = this.sessions.get(projectId);
+    if (!session) return;
+
+    session.queuedMessages = queue;
+    this.emit('queueChanged', projectId, queue);
+
+    const dotAI = new DotAI(this.fs, `${this.getConfig().fsPathProjects}/${projectId}`);
+    const previous = this.queueWrites.get(projectId) ?? Promise.resolve();
+    const write = previous.then(() =>
+      dotAI.writeQueue(this.sessions.get(projectId)?.queuedMessages ?? []),
+    );
+    this.queueWrites.set(projectId, write);
+  }
+
+  /**
+   * Add every queued message to the conversation. Returns whether there were any.
+   *
+   * The queue is cleared only *after* the messages are in the history, so a
+   * reload in the middle of a flush cannot lose them.
+   */
+  async flushQueue(projectId: string): Promise<boolean> {
+    const session = this.sessions.get(projectId);
+    if (!session || session.queuedMessages.length === 0) return false;
+
+    const queued = session.queuedMessages;
+    for (const { content } of queued) {
+      await this.addMessage(projectId, { role: 'user', content });
+    }
+
+    // Anything queued meanwhile stays.
+    const flushed = new Set(queued.map(({ id }) => id));
+    this.setQueue(projectId, session.queuedMessages.filter(({ id }) => !flushed.has(id)));
+    return true;
   }
 
   /**
@@ -1101,6 +1212,19 @@ export class SessionManager {
 
         // Check if we should stop
         if (finishReason === 'stop') {
+          // The turn is over. A message written while the AI was working starts
+          // a new turn, so its step budget and self-test counters begin fresh.
+          //
+          // Resetting the loop-guard counters is not optional: without it a user
+          // who types during a build/verify cycle inherits the previous turn's
+          // counts and gets their new turn force-stopped for "consecutive builds
+          // without a change" that happened in the *last* turn.
+          if (session.isLoading && (await this.flushQueue(projectId))) {
+            stepCount = 0;
+            buildsSinceChange = 0;
+            consoleReadsSinceChange = 0;
+            continue;
+          }
           break;
         }
       }

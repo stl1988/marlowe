@@ -1,5 +1,23 @@
 # Changelog
 
+## [10.33.0] - 2026-12-19
+
+### Added
+- **Messages can be queued while the AI is working** (ported from Shakespeare 9.19.0): type while a turn is running and the message waits instead of being dropped, then goes out as soon as the turn ends. Queued messages appear above the composer with their text, an attachment count, a copy button and a remove button, so nothing is sent by accident.
+- **The queue survives a reload**: it is written to `.git/ai/QUEUE.json` on every change and read back with the session. A message written mid-task is not lost to an accidental refresh or a crash.
+- **New**: `QueuedMessages` component, `useQueuedMessages` hook, `QueuedMessage` type, `queueChanged` session event, and `DotAI.readQueue()` / `writeQueue()`.
+
+### Changed
+- **`sendMessage` queues instead of returning early**: when a session is already generating, the message is queued rather than silently ignored. A message left over from a stopped turn is flushed before the new one, preserving the order it was written in.
+- **Queue writes are chained per project** so they land in order — typing quickly can otherwise leave an older queue on disk than the one in memory. The queue file is deleted when the queue empties, so a finished project carries no leftover state.
+- **A flushed message clears the queue only after it is in the history**, so a reload in the middle of a flush cannot duplicate or lose it.
+
+### Fixed
+- **The self-test loop guard no longer leaks across turns**: a queued message starts a new turn with a fresh step budget, and the guard counters (`buildsSinceChange`, `consoleReadsSinceChange`) are reset with it. Without that, a user who typed during a build/verify cycle would inherit the previous turn's counts and have their new turn force-stopped for "consecutive builds without a change" that happened in the *last* turn. The economy-mode step cap restarts with the new turn for the same reason.
+
+### Notes
+- **This is the one port that touches the generation loop**, so it is worth exercising by hand: send a message while the AI is mid-task, check that it appears queued, then confirm it is sent when the turn ends. Also try removing one before it is sent, and reloading with something queued.
+
 ## [10.32.1] - 2026-12-19
 
 ### Fixed

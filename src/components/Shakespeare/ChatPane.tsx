@@ -53,6 +53,8 @@ import { TodoReadTool } from '@/lib/tools/TodoReadTool';
 import { AppTool } from '@/lib/tools/AppTool';
 import { useEconomyMode } from '@/hooks/useEconomyMode';
 import { usePromptCaching } from '@/hooks/usePromptCaching';
+import { useQueuedMessages } from '@/hooks/useQueuedMessages';
+import { QueuedMessages } from '@/components/Shakespeare/QueuedMessages';
 import { useSendReasoning } from '@/hooks/useSendReasoning';
 import { aiCreditsQueryKey, useAICredits } from '@/hooks/useAICredits';
 import { isPPQProvider } from '@/lib/ppq';
@@ -134,6 +136,7 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
   const { economyMode, toggleEconomyMode } = useEconomyMode(projectId);
   const { promptCaching, setPromptCaching } = usePromptCaching(projectId);
   const togglePromptCaching = () => setPromptCaching(!promptCaching);
+  const { queuedMessages, removeQueuedMessage } = useQueuedMessages(projectId);
 
   // Send reasoning history — per-project toggle for reasoning-context providers
   const { sendReasoning, toggleSendReasoning } = useSendReasoning(projectId);
@@ -1167,6 +1170,9 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
       {/* Live build progress - visible in the chat even when the preview pane
           is not mounted (e.g. the small-screen tab layout) */}
       <BuildProgressIndicator projectId={projectId} className="border-t px-4 py-2" />
+
+      {/* Messages written while the AI was working, waiting for their turn */}
+      <QueuedMessages messages={queuedMessages} onRemove={removeQueuedMessage} />
 
       <ChatInput
         key={projectId}
