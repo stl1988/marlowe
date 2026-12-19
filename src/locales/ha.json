@@ -144,6 +144,8 @@
   "snapshotsCreateAction": "Ajiye siga",
   "snapshotsCreated": "An ajiye hoton siga",
   "snapshotsNoProvider": "Ƙara mai samar da nsite na yau da kullum a Saiti → Tura — hotuna suna amfani da relays da Blossom servers ɗinsa.",
+  "promptCachingLabel": "Ajiyar prompt",
+  "promptCachingDescription": "Yana nuna prompt na tsarin sau ɗaya a kowace zama domin mai samarwa ya sake amfani da ajiyarsa. Kashe yana riƙe da tsohon hali: ana sake gina prompt a kowane mataki.",
   "cloudSyncButtonTooltip": "Haɗa aikin ku tare da Git don adana fayiloli",
   "buildButtonTooltip": "Gina aiki kuma sabunta samfoti",
   "build": "Gina",

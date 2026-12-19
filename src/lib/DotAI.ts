@@ -2,6 +2,7 @@ import { join } from "path-browserify";
 import type OpenAI from "openai";
 import type { JSRuntimeFS } from "./JSRuntime";
 import { isEmptyMessage } from "./isEmptyMessage";
+import type { PromptEnvironment } from "./system";
 
 /** AI message history manager and .git/ai directory utilities */
 export class DotAI {
@@ -395,6 +396,84 @@ export class DotAI {
   }
 
   /**
+   * Read the system prompt a session was started with, or null if it has none.
+   *
+   * Only used when prompt caching is on: with it, the prompt is rendered once
+   * per session and reused, so that the provider's cache keeps matching.
+   */
+  async readSystemPrompt(sessionName: string): Promise<SystemPromptSnapshot | null> {
+    try {
+      const content = await this.fs.readFile(join(this.historyDir, sessionName + ".system.json"), "utf8");
+      const snapshot = JSON.parse(content);
+      if (
+        snapshot && typeof snapshot.prompt === 'string' && typeof snapshot.model === 'string' &&
+        snapshot.environment && typeof snapshot.environment.date === 'string'
+      ) {
+        return snapshot;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Save the system prompt a session uses, next to its history. */
+  async writeSystemPrompt(sessionName: string, snapshot: SystemPromptSnapshot): Promise<void> {
+    try {
+      await this.fs.mkdir(this.historyDir, { recursive: true });
+      await this.fs.writeFile(
+        join(this.historyDir, sessionName + ".system.json"),
+        JSON.stringify(snapshot, null, 2) + "\n",
+      );
+    } catch (error) {
+      console.warn(`Failed to save the session's system prompt: ${error}`);
+    }
+  }
+
+  /**
+   * Read the prompt-caching setting from .git/shakespeare/settings.json.
+   *
+   * Defaults to **false** on purpose: Marlowe keeps its long-standing behaviour
+   * (re-render the prompt every step) unless the user opts in, because upstream's
+   * caching behaviour has not been exercised in Marlowe yet.
+   */
+  async readPromptCaching(): Promise<boolean> {
+    try {
+      const settingsPath = join(this.workingDir, ".git", "shakespeare", "settings.json");
+      const content = await this.fs.readFile(settingsPath, "utf8");
+      const data = JSON.parse(content);
+      return data?.promptCaching === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Write the prompt-caching setting, preserving every other key. */
+  async writePromptCaching(enabled: boolean): Promise<void> {
+    const shakespeareDir = join(this.workingDir, ".git", "shakespeare");
+    const settingsPath = join(shakespeareDir, "settings.json");
+
+    try {
+      await this.fs.mkdir(shakespeareDir, { recursive: true });
+
+      let existing: Record<string, unknown> = {};
+      try {
+        const content = await this.fs.readFile(settingsPath, "utf8");
+        existing = JSON.parse(content);
+      } catch {
+        // No existing settings, start fresh
+      }
+
+      await this.fs.writeFile(
+        settingsPath,
+        JSON.stringify({ ...existing, promptCaching: enabled }, null, 2) + "\n",
+      );
+    } catch (error) {
+      console.warn(`Failed to write .git/shakespeare/settings.json: ${error}`);
+    }
+  }
+
+  /**
    * Read the economy mode setting from .git/shakespeare/settings.json.
    * @returns true if economy mode is enabled, false otherwise (default: false)
    */
@@ -520,4 +599,22 @@ export class DotAI {
 export interface AppConfig {
   /** Nostr "a" coordinate for the kind 31990 event (e.g. "31990:<pubkey>:<d-tag>") */
   a: string;
+}
+
+/**
+ * The system prompt a session was started with, stored in
+ * `.git/ai/history/<session>.system.json`.
+ *
+ * Reused for every request in the session so the provider's prompt cache keeps
+ * matching. Only written when prompt caching is enabled.
+ */
+export interface SystemPromptSnapshot {
+  /** The rendered system prompt */
+  prompt: string;
+  /** The provider/model it was rendered for; switching models renders it again */
+  model: string;
+  /** The custom template it was rendered from (null for the default); editing it renders it again */
+  template: string | null;
+  /** The changeable facts the prompt states; later changes are reported with a system reminder */
+  environment: PromptEnvironment;
 }

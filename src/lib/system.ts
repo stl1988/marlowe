@@ -42,6 +42,50 @@ export interface MakeSystemPromptOpts {
 }
 
 /**
+ * The facts in the system prompt that can change during a session.
+ *
+ * Kept as a value so prompt caching can compare what the prompt *stated* with
+ * what is true now, and report only the difference as a system reminder instead
+ * of re-rendering the whole prompt (which would miss the provider's cache).
+ */
+export interface PromptEnvironment {
+  date: string;
+  repositoryUrl?: string;
+  deployedUrl?: string;
+}
+
+/** The current date, as the system prompt states it */
+export function formatPromptDate(now = new Date()): string {
+  return now.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+/** The URL the project is deployed to by its current deploy provider, if any */
+export async function readDeployedUrl(fs: JSRuntimeFS, cwd: string): Promise<string | undefined> {
+  try {
+    const deployConfigPath = join(cwd, ".git/shakespeare/deploy.json");
+    const deployConfigText = await fs.readFile(deployConfigPath, "utf8");
+    const deployConfig = JSON.parse(deployConfigText);
+
+    // Only the provider that is actually current: a URL from some other
+    // provider would state something untrue about where the site lives.
+    if (deployConfig.currentProvider && deployConfig.providers) {
+      const currentProviderConfig = deployConfig.providers[deployConfig.currentProvider];
+      if (currentProviderConfig?.url) {
+        return currentProviderConfig.url;
+      }
+    }
+  } catch {
+    // Deploy config not found or invalid — the project simply isn't deployed.
+  }
+  return undefined;
+}
+
+/**
  * Default system prompt template.
  * This can be customized by users in Settings > AI > System Prompt.
  */

@@ -158,6 +158,8 @@
   "snapshotsCreateAction": "Versie opslaan",
   "snapshotsCreated": "Snapshot opgeslagen",
   "snapshotsNoProvider": "Voeg een gewone nsite-provider toe in Instellingen → Deploy — snapshots gebruiken de relays en Blossom-servers daarvan.",
+  "promptCachingLabel": "Prompt-caching",
+  "promptCachingDescription": "Rendert de systeemprompt één keer per sessie zodat de provider zijn cache kan hergebruiken. Uit houdt het vorige gedrag: de prompt wordt bij elke stap opnieuw opgebouwd.",
   "cloudSyncButtonTooltip": "Synchroniseer je project met Git om bestanden te back-uppen",
   "buildButtonTooltip": "Bouw project en werk voorbeeld bij",
   "build": "Bouwen",

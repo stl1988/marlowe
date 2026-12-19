@@ -8,7 +8,8 @@ import { createAIClient } from './ai-client';
 import type { Tool } from './tools/Tool';
 import type { NUser } from '@nostrify/react/login';
 import type { AIProvider } from '@/contexts/AISettingsContext';
-import { makeSystemPrompt } from './system';
+import { makeSystemPrompt, formatPromptDate, readDeployedUrl, type PromptEnvironment } from './system';
+import { makeSystemReminder, describeEnvironmentChanges } from './systemReminder';
 import { NostrMetadata } from '@nostrify/nostrify';
 import { MalformedToolCallError } from './errors/MalformedToolCallError';
 import { EmptyMessageError } from './errors/EmptyMessageError';
@@ -388,6 +389,98 @@ export class SessionManager {
   }
 
   /**
+   * The system prompt for this step, honouring the project's caching choice.
+   *
+   * **Caching off (default, Marlowe's long-standing behaviour):** the prompt is
+   * rendered fresh on every step. Simple and always current, but the rendered
+   * text drifts between steps (the mode flips from init to agent after the first
+   * commit, README/AGENTS change), and every change invalidates the provider's
+   * prompt cache for the whole conversation.
+   *
+   * **Caching on (ported from Shakespeare 9.22.0):** the prompt is rendered once
+   * per session and stored next to the session history. It is only re-rendered
+   * when the model or the custom template changes — both of which miss the cache
+   * anyway. Anything that *did* change about the environment (date, deploy URL,
+   * repository URL) is reported as a system reminder at the end of the history
+   * instead, so the prompt itself stays byte-identical.
+   */
+  private async resolveSystemPrompt(opts: {
+    promptCaching: boolean;
+    cwd: string;
+    projectId: string;
+    commits: Awaited<ReturnType<Git['log']>>;
+    config: AppConfig;
+    defaultConfig: AppConfig;
+    user?: NUser;
+    metadata?: NostrMetadata;
+    repositoryUrl?: string;
+    projectTemplate?: { name: string; description: string; url: string };
+    modelInfo: { id: string; fullId: string };
+    providerInfo: { id: string; name: string; baseURL: string };
+    providerModel: string;
+    settings: ReturnType<SessionManager['getSettings']>;
+    economyMode: boolean;
+    sessionName: string;
+  }): Promise<string> {
+    const {
+      promptCaching, cwd, projectId, commits, config, defaultConfig, user, metadata,
+      repositoryUrl, projectTemplate, modelInfo, providerInfo, providerModel,
+      settings, economyMode, sessionName,
+    } = opts;
+
+    const render = (template?: string) => makeSystemPrompt({
+      cwd,
+      fs: this.fs,
+      mode: commits.length > 1 ? 'agent' : 'init',
+      tools: Object.values(this.sessions.get(projectId)?.tools ?? {}),
+      config,
+      defaultConfig,
+      user,
+      metadata,
+      repositoryUrl,
+      template,
+      projectTemplate,
+      model: modelInfo,
+      provider: providerInfo,
+      imageModel: resolveImageModel(settings).main,
+      imageModelFallback: resolveImageModel(settings).fallback,
+      economyMode,
+    });
+
+    if (!promptCaching) {
+      return render(config.systemPrompt);
+    }
+
+    const dotai = new DotAI(this.fs, cwd);
+    const template = config.systemPrompt || null;
+    const environment: PromptEnvironment = {
+      date: formatPromptDate(),
+      repositoryUrl,
+      deployedUrl: await readDeployedUrl(this.fs, cwd),
+    };
+
+    const snapshot = await dotai.readSystemPrompt(sessionName);
+    if (snapshot && snapshot.model === providerModel && snapshot.template === template) {
+      const changes = describeEnvironmentChanges(snapshot.environment, environment);
+      if (changes) {
+        await this.addMessage(projectId, makeSystemReminder(changes));
+        snapshot.environment = environment;
+        await dotai.writeSystemPrompt(sessionName, snapshot);
+      }
+      return snapshot.prompt;
+    }
+
+    const prompt = await render(config.systemPrompt);
+    await dotai.writeSystemPrompt(sessionName, {
+      prompt,
+      model: providerModel,
+      template,
+      environment,
+    });
+    return prompt;
+  }
+
+  /**
    * Start AI generation for a session
    */
   async startGeneration(projectId: string, providerModel: string): Promise<void> {
@@ -493,10 +586,12 @@ export class SessionManager {
         // Read economy mode setting for this project
         let economyMode = false;
         let sendReasoning = false;
+        let promptCaching = false;
         try {
           const dotaiForEconomy = new DotAI(this.fs, cwd);
           economyMode = await dotaiForEconomy.readEconomyMode();
           sendReasoning = await dotaiForEconomy.readSendReasoning();
+          promptCaching = await dotaiForEconomy.readPromptCaching();
         } catch {
           // Default to false if reading fails
         }
@@ -507,23 +602,23 @@ export class SessionManager {
           break;
         }
 
-        const systemPrompt = await makeSystemPrompt({
+        const systemPrompt = await this.resolveSystemPrompt({
+          promptCaching,
           cwd,
-          fs: this.fs,
-          mode: commits.length > 1 ? "agent" : "init",
-          tools: Object.values(session.tools),
+          projectId,
+          commits,
           config,
           defaultConfig,
           user,
           metadata,
           repositoryUrl,
-          template: config.systemPrompt,
           projectTemplate,
-          model: modelInfo,
-          provider: providerInfo,
-          imageModel: resolveImageModel(settings).main,
-          imageModelFallback: resolveImageModel(settings).fallback,
+          modelInfo,
+          providerInfo,
+          providerModel,
+          settings,
           economyMode,
+          sessionName: session.sessionName,
         });
 
         // Normal mode keeps user-attached reference images. Economy mode keeps

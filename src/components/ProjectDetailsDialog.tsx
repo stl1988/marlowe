@@ -26,6 +26,7 @@ import {
   Download,
   Trash2,
   Leaf,
+  Database,
 } from 'lucide-react';
 import { Skeleton } from './ui/skeleton';
 import { Separator } from './ui/separator';
@@ -33,6 +34,8 @@ import { DotAI } from '@/lib/DotAI';
 import { LabelSelector } from '@/components/labels/LabelSelector';
 import { Switch } from '@/components/ui/switch';
 import { useEconomyMode } from '@/hooks/useEconomyMode';
+import { usePromptCaching } from '@/hooks/usePromptCaching';
+import { useTranslation } from 'react-i18next';
 import { DeleteProjectDialog } from '@/components/DeleteProjectDialog';
 import { cn } from '@/lib/utils';
 import { downloadFolderAsZip } from '@/lib/zipExport';
@@ -62,6 +65,8 @@ export function ProjectDetailsDialog({ project, open, onOpenChange, onProjectDel
   const queryClient = useQueryClient();
 
   const { economyMode, setEconomyMode } = useEconomyMode(project.id);
+  const { promptCaching, setPromptCaching } = usePromptCaching(project.id);
+  const { t } = useTranslation();
 
   const handleEconomyModeChange = useCallback(async (checked: boolean) => {
     await setEconomyMode(checked);
@@ -308,6 +313,22 @@ export function ProjectDetailsDialog({ project, open, onOpenChange, onProjectDel
               checked={economyMode}
               onCheckedChange={handleEconomyModeChange}
               aria-label="Toggle economy mode"
+            />
+          </div>
+
+          {/* Prompt Caching Toggle */}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm">
+              <Database className="h-4 w-4 text-sky-500 flex-shrink-0" />
+              <div>
+                <div className="font-medium">{t('promptCachingLabel')}</div>
+                <div className="text-xs text-muted-foreground">{t('promptCachingDescription')}</div>
+              </div>
+            </div>
+            <Switch
+              checked={promptCaching}
+              onCheckedChange={setPromptCaching}
+              aria-label={t('promptCachingLabel')}
             />
           </div>
 

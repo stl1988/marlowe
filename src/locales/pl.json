@@ -163,6 +163,8 @@
   "snapshotsCreateAction": "Zapisz wersję",
   "snapshotsCreated": "Migawka zapisana",
   "snapshotsNoProvider": "Dodaj zwykłego dostawcę nsite w Ustawienia → Wdrażanie — migawki korzystają z jego przekaźników i serwerów Blossom.",
+  "promptCachingLabel": "Buforowanie promptu",
+  "promptCachingDescription": "Renderuje prompt systemowy raz na sesję, aby dostawca mógł ponownie użyć pamięci podręcznej. Wyłączone zachowuje poprzednie zachowanie: prompt jest budowany od nowa przy każdym kroku.",
   "cloudSyncButtonTooltip": "Zsynchronizuj swój projekt z Git, aby utworzyć kopię zapasową plików",
   "buildButtonTooltip": "Zbuduj projekt i zaktualizuj podgląd",
   "build": "Zbuduj",

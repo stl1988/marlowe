@@ -7,7 +7,7 @@ schon da ist, was fehlt und was bewusst nicht übernommen wird.
 
 - **Referenz-Checkout**: `/projects/shakespeare-9-22-0` (Version 9.22.0, mit Git-Historie)
 - **Marlowe-Zielversion**: siehe `package.json`
-- **Letzte Aktualisierung**: 2026-12-18 (Marlowe 10.31.4)
+- **Letzte Aktualisierung**: 2026-12-18 (Marlowe 10.32.0)
 
 ## Die Regeln
 
@@ -54,7 +54,7 @@ Legende: ✅ portiert · 🔜 geplant · ⏸️ zurückgestellt · ❌ bewusst n
 | 9.15.0 | Zap-Betrag vor Zahlung prüfen (`bolt11.ts`, `lnurlPay.ts`) | ✅ | 10.26.0 |
 | 9.22.0 | Bilder redigieren (`edit_image`) | ✅ | 10.28.0 |
 | 9.22.0 | Robuste Git-Historie (Restore/Undo/Merge) | ✅ | 10.29.0 / 10.30.0 |
-| 9.21.2 | Prompt-Caching (statischer Systemprompt + Reminder) | 🔜 | |
+| 9.21.2 | Prompt-Caching (statischer Systemprompt + Reminder) | ✅ (Opt-in) | 10.32.0 |
 | 9.19.0 | Nachrichten-Queue | 🔜 | |
 | 9.18.0 | Deploys im Hintergrund + Fortschritt + Abbrechen | 🔜 | |
 | 9.18.0 | Preview-Signer (NIP-07 im iframe) | 🔜 | |
@@ -139,6 +139,18 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   ist — inklusive `ensureBlobsAvailable()`. Im Deploy-Dialog bleibt nur
   „Keep a version snapshot" (Deploy **plus** Snapshot), das ist eine andere
   Entscheidung als ein Snapshot allein.
+- **Prompt-Caching ist Opt-in und standardmäßig AUS** (10.32.0): Upstream
+  rendert den Systemprompt einmal pro Session, Marlowe tat das nie. Weil das
+  Caching-Verhalten in Marlowe ungetestet ist, bleibt das alte Verhalten
+  (Neu-Rendern bei jedem Schritt) der Standard; der Schalter in den
+  Projektdetails aktiviert das Caching. `DotAI.readPromptCaching()` liefert
+  `false`, wenn der Schlüssel fehlt — bestehende Projekte bleiben unverändert.
+  **Beide Wege laufen durch `SessionManager.resolveSystemPrompt()`**; wer dort
+  etwas ändert, ändert es für beide. Marlowe-Kontext (Viewport, Preview-Budget,
+  Economy Mode, Bildmodell) muss auf **beiden** Wegen an `makeSystemPrompt`
+  gehen.
+
+## Git-Historie: Stand und Fortsetzung
 - **`DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol'`** und
   `DEFAULT_NSITE_PROVIDER.gateway = 'nsite.lol'`; `migrateDeployProvider()`
   zieht einen unveränderten `shakespeare.to`-Default mit und lässt eine

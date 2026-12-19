@@ -158,6 +158,8 @@
   "snapshotsCreateAction": "Save version",
   "snapshotsCreated": "Snapshot saved",
   "snapshotsNoProvider": "Add a plain nsite provider in Settings → Deploy — snapshots use its relays and Blossom servers.",
+  "promptCachingLabel": "Prompt caching",
+  "promptCachingDescription": "Renders the system prompt once per session so the provider can reuse its cache. Off keeps the previous behaviour: the prompt is rebuilt on every step.",
   "cloudSyncButtonTooltip": "Sync your project with Git to back up files",
   "buildButtonTooltip": "Build project and update preview",
   "build": "Build",

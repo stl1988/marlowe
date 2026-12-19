@@ -144,6 +144,8 @@
   "snapshotsCreateAction": "Chekwa ụdị",
   "snapshotsCreated": "E chekwara foto nke ụdị",
   "snapshotsNoProvider": "Tinye onye na-enye nsite nkịtị na Ntọala → Tinye — foto na-eji relays na Blossom servers ya.",
+  "promptCachingLabel": "Nchekwa prompt",
+  "promptCachingDescription": "Na-egosi prompt nke usoro otu ugboro na nnọkọ ọ bụla ka onye na-ejere ozi wee jiri nchekwa ya ọzọ. Gbanyụọ na-edebe omume gara aga: a na-ewughachi prompt na nzọụkwụ ọ bụla.",
   "cloudSyncButtonTooltip": "Mekọrịta ọrụ gị na Git iji chekwaa faịlụ",
   "buildButtonTooltip": "Wulie ọrụ ma melite nlele",
   "build": "Wulie",

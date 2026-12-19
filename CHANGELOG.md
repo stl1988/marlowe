@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.32.0] - 2026-12-18
+
+### Added
+- **Prompt caching as an opt-in** (ported from Shakespeare 9.22.0): a new "Prompt caching" switch in Project Details keeps the system prompt byte-identical for a whole session, so the provider's prompt cache keeps matching instead of being invalidated on every step. The prompt is rendered once per session and stored next to the session history (`.git/ai/history/<session>.system.json`); it is only re-rendered when the model or the custom template changes — both of which miss the cache anyway. Anything that *did* change about the environment (date, deploy URL, repository URL) is reported as a `<system-reminder>` message at the end of the history instead.
+- **New modules**: `src/lib/systemReminder.ts` (`makeSystemReminder`, `isSystemReminder`, `describeEnvironmentChanges`), `formatPromptDate()` / `readDeployedUrl()` / `PromptEnvironment` in `system.ts`, `SystemPromptSnapshot` + `readSystemPrompt()` / `writeSystemPrompt()` in `DotAI`, and `usePromptCaching()` for the setting.
+
+### Changed
+- **The previous behaviour is still available and is the default**: with caching off, the prompt is rebuilt on every step exactly as before. This is deliberate — the caching behaviour has never been exercised in Marlowe, so the user opts in rather than inheriting it. `readPromptCaching()` returns `false` when the setting is absent, so every existing project keeps working unchanged.
+- **`SessionManager` grew a `resolveSystemPrompt()` helper** that both paths go through, so the caching decision lives in one place rather than being spread across the generation loop.
+
+### Fixed
+- **System reminders no longer appear as user messages in the chat**: `AIMessageItem` skips messages that are entirely a `<system-reminder>` envelope. They are written for the model, not by the user.
+
+### Notes
+- **Marlowe-only context is preserved on both paths**: viewport/preview state, the 3-per-prompt preview reminder budget, economy mode rules and the image model are all still passed to `makeSystemPrompt`. Only *when* the prompt is rendered changed, not what it contains.
+
 ## [10.31.5] - 2026-12-19
 
 ### Changed

@@ -158,6 +158,8 @@
   "snapshotsCreateAction": "Guardar versión",
   "snapshotsCreated": "Instantánea guardada",
   "snapshotsNoProvider": "Añade un proveedor nsite normal en Ajustes → Desplegar: las instantáneas usan sus relays y servidores Blossom.",
+  "promptCachingLabel": "Caché de prompt",
+  "promptCachingDescription": "Renderiza el prompt del sistema una vez por sesión para que el proveedor reutilice su caché. Desactivado mantiene el comportamiento anterior: el prompt se reconstruye en cada paso.",
   "cloudSyncButtonTooltip": "Sincroniza tu proyecto con Git para respaldar archivos",
   "buildButtonTooltip": "Compila el proyecto y actualiza la vista previa",
   "build": "Compilar",
