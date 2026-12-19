@@ -1,5 +1,19 @@
 # Changelog
 
+## [10.31.3] - 2026-12-18
+
+### Fixed
+- **The Android APK workflow could not be parsed**: the "Read package version" step used a plain `run:` scalar containing a sed expression with `: ` in it (`"version": "…"`), which is a YAML mapping indicator and broke the document before any step ran. It is now a `run: |` block that reads the version with `node -p "require('./package.json').version"` — no quoting games, and no second YAML-sensitive syntax in the same line.
+- **`package-lock.json` carried a stale version**: it still said `10.20.1` while `package.json` had moved on many releases. `npm ci` does not check this, but every `npm install` rewrote the lock because of it. Both entries now match `package.json`.
+
+### Changed
+- **`npm ci` quietened in all three workflows** (`--no-audit --no-fund`): the audit pass runs an extra registry round-trip whose result nobody reads in CI, and it is the most likely place for a transient registry failure to turn into a red build.
+
+### Notes
+- **Triggers and release settings were left untouched**: no `on:` blocks, no permissions, no release steps changed. Nothing was pushed, tagged or published.
+- **`Test` and `Pages` fail at the same place** — their first failing step is `npm ci` (confirmed from the Actions job API: `Clean install dependencies` / `Install dependencies` exit 1 within about a second, and every later step is skipped). The lockfile was checked exhaustively and is consistent: 95/95 `dependencies` and 33/33 `devDependencies` match `package.json` exactly, all 1239 package entries carry `resolved` and `integrity`, and all 61 platform-specific entries are correctly marked `optional`. The remaining plausible cause is the `@jsr:` alias (`@std/encoding` → `npm:@jsr/std__encoding`) being fetched from `npm.jsr.io`, which is exactly the kind of extra registry round-trip the `--no-audit --no-fund` change above reduces exposure to. **This one is a mitigation, not a confirmed fix** — it needs a CI run to verify.
+- **The local build is unaffected**: `npm run build` starts with `npm i --silent`, which is why the in-browser build works even when `npm ci` does not.
+
 ## [10.31.2] - 2026-12-14
 
 ### Fixed

@@ -32,7 +32,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Build web application
         run: npm run build
@@ -42,8 +42,10 @@ jobs:
 
       - name: Read package version
         id: package-version
-        shell: bash
-        run: echo "version=$(sed -n 's/.*\"version\": \"\([^\"]*\)\".*/\1/p' package.json | head -n 1)" >> "$GITHUB_OUTPUT"
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Using version $VERSION"
 
       - name: Build debug APK
         working-directory: android
