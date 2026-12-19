@@ -149,6 +149,11 @@ Deploy-Architektur betreffen und beim Portieren nicht verloren gehen dürfen:
   etwas ändert, ändert es für beide. Marlowe-Kontext (Viewport, Preview-Budget,
   Economy Mode, Bildmodell) muss auf **beiden** Wegen an `makeSystemPrompt`
   gehen.
+  **Der Schalter steht seit 10.32.1 im Composer** (neben Economy und Reasoning)
+  und zusätzlich in den Projektdetails — beide schreiben denselben Schlüssel
+  `promptCaching` in `.git/shakespeare/settings.json`. Ein pro-Zug-Schalter
+  gehört zum Promptfeld, nicht ins Projektmenü; wer ihn verschiebt, sollte
+  beide Orte synchron halten.
 
 ## Git-Historie: Stand und Fortsetzung
 - **`DEFAULT_SNAPSHOT_GATEWAY = 'nsite.lol'`** und

@@ -52,6 +52,7 @@ import { TodoWriteTool } from '@/lib/tools/TodoWriteTool';
 import { TodoReadTool } from '@/lib/tools/TodoReadTool';
 import { AppTool } from '@/lib/tools/AppTool';
 import { useEconomyMode } from '@/hooks/useEconomyMode';
+import { usePromptCaching } from '@/hooks/usePromptCaching';
 import { useSendReasoning } from '@/hooks/useSendReasoning';
 import { aiCreditsQueryKey, useAICredits } from '@/hooks/useAICredits';
 import { isPPQProvider } from '@/lib/ppq';
@@ -131,6 +132,8 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
 
   // Economy mode — per-project credit-saving toggle
   const { economyMode, toggleEconomyMode } = useEconomyMode(projectId);
+  const { promptCaching, setPromptCaching } = usePromptCaching(projectId);
+  const togglePromptCaching = () => setPromptCaching(!promptCaching);
 
   // Send reasoning history — per-project toggle for reasoning-context providers
   const { sendReasoning, toggleSendReasoning } = useSendReasoning(projectId);
@@ -1194,6 +1197,8 @@ export const ChatPane = forwardRef<ChatPaneRef, ChatPaneProps>(({
         onNewChat={requestNewChat}
         economyMode={economyMode}
         onToggleEconomyMode={toggleEconomyMode}
+        promptCaching={promptCaching}
+        onTogglePromptCaching={togglePromptCaching}
         sendReasoning={sendReasoning}
         onToggleSendReasoning={toggleSendReasoning}
       />

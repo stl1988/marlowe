@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { CircularProgress } from '@/components/ui/circular-progress';
 import { FileAttachment } from '@/components/ui/file-attachment';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
-import { Square, ArrowUp, PlusSquare, AlertTriangle, Leaf, Wallet, BrainCircuit, AudioLines } from 'lucide-react';
+import { Square, ArrowUp, PlusSquare, AlertTriangle, Leaf, Wallet, BrainCircuit, AudioLines, Database } from 'lucide-react';
 import { ModelSelector } from '@/components/ModelSelector';
 import {
   Popover,
@@ -55,6 +55,9 @@ interface ChatInputProps {
   onNewChat?: () => void;
   economyMode?: boolean;
   onToggleEconomyMode?: () => void;
+  /** Whether the system prompt is cached for the session (opt-in). */
+  promptCaching?: boolean;
+  onTogglePromptCaching?: () => void;
   /** Whether reasoning traces are sent back to the provider (default: false) */
   sendReasoning?: boolean;
   onToggleSendReasoning?: () => void;
@@ -102,6 +105,8 @@ export const ChatInput = memo(function ChatInput({
   onNewChat,
   economyMode = false,
   onToggleEconomyMode,
+  promptCaching = false,
+  onTogglePromptCaching,
   sendReasoning = false,
   onToggleSendReasoning,
 }: ChatInputProps) {
@@ -496,6 +501,36 @@ export const ChatInput = memo(function ChatInput({
                       ? t('sendReasoningOnHint')
                       : t('sendReasoningOffHint')}
                   </p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+
+          {/* Prompt Caching Toggle */}
+          {onTogglePromptCaching && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={onTogglePromptCaching}
+                    className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                      promptCaching
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                    }`}
+                    aria-pressed={promptCaching}
+                    aria-label={t('promptCachingLabel')}
+                  >
+                    <Database className="h-3.5 w-3.5" />
+                    {promptCaching && <span>Cache</span>}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs">
+                  <p className="font-medium mb-1">
+                    {t('promptCachingLabel')} {promptCaching ? 'ON' : 'OFF'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t('promptCachingDescription')}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

@@ -1,5 +1,11 @@
 # Changelog
 
+## [10.32.1] - 2026-12-19
+
+### Fixed
+- **The prompt-caching switch was only in Project Details**: the economy-mode and reasoning toggles live in the chat composer, so that is where anyone would look for the new one. It was reachable only through the project menu, which is the wrong place for a per-turn setting. A "Cache" toggle now sits beside them in the composer (amber `Database` icon, next to the leaf), following the same pattern — icon-only when off, labelled when on, with a tooltip explaining both states.
+- **Both places stay in sync**: the composer and Project Details read and write the same `promptCaching` key in `.git/shakespeare/settings.json`, so flipping either updates the other.
+
 ## [10.32.0] - 2026-12-18
 
 ### Added
