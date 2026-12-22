@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.37.0] - 2026-12-19
+
+### Added
+- **Previewed apps can use your Nostr account** (from Shakespeare 9.18.0/9.18.1): when you are logged in, a NIP-07 `window.nostr` provider is injected into the preview iframe. `getPublicKey()` answers instantly; `signEvent`, `nip04.*` and `nip44.*` are relayed to the parent over JSON-RPC and run against your signer — behind a permission prompt that says exactly what is being asked for.
+- **Permissions are scoped and remembered per project and account.** Signing is remembered per event kind, and per `d` tag for kind 30078 app data, so a grant to write one app's record cannot be used to overwrite another's. Encryption and decryption are remembered per operation. **Decrypting data encrypted to your own key is kept separate** from decrypting messages with others — a project that reads its own settings never gets to read your DMs on that grant.
+- **The prompt shows the content and the full event JSON** (collapsible), so "sign a kind 1 event" is never a blank cheque.
+- **New**: `src/lib/previewPermissions.ts` (scoped decisions in `marlowe:preview-permissions`), `src/lib/previewNostrProvider.ts` (the injected NIP-07 script with a serial queue, so only one prompt is ever open), `src/hooks/usePreviewSignerRpc.ts` (the RPC handler) and `PreviewPermissionPrompt.tsx`.
+
+### Changed
+- **`PreviewPane` injects a set of scripts rather than one hardcoded path**, so the signer provider joins the existing preview script without either one owning the mechanism. The iframe is keyed by pubkey too, so logging in or switching accounts reloads it with the right provider.
+- **The npanel deploy form is translated** in all twelve languages: the address field and all four availability states (checking, available, updating, held for you), the held-name explanation with its take-back button, and the title and description fields. That is the second of the seven remaining provider forms.
+
+### Notes
+- **The storage key is `marlowe:preview-permissions`**, not upstream's `shakespeare:` one, so the two never collide.
+- **An open prompt is rejected when the project or account changes**, so a decision can never be answered on behalf of another project or account. A second request arriving while a prompt is open is rejected rather than replacing the prompt — otherwise the page could swap in a different request just before the click.
+
 ## [10.36.0] - 2026-12-19
 
 ### Added

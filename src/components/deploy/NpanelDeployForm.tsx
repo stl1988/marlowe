@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AlertCircle, Check, Loader2 } from 'lucide-react';
+import { useTranslation, Trans } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -87,6 +88,7 @@ export function NpanelDeployForm({
   onValidationChange,
   onTakeBackSites,
 }: NpanelDeployFormProps) {
+  const { t } = useTranslation();
   const { user } = useCurrentUser();
   const [subdomain, setSubdomain] = useState(savedSubdomain || projectId);
   const [siteTitle, setSiteTitle] = useState(savedSiteTitle ?? projectName);
@@ -192,7 +194,7 @@ export function NpanelDeployForm({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="npanel-subdomain">Address</Label>
+        <Label htmlFor="npanel-subdomain">{t('npanelAddress')}</Label>
         <div className="flex items-center gap-2">
           <Input
             id="npanel-subdomain"
@@ -209,7 +211,7 @@ export function NpanelDeployForm({
         {nameState.kind === 'checking' && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3 w-3 animate-spin" />
-            <span>Checking availability…</span>
+            <span>{t('npanelChecking')}</span>
           </div>
         )}
 
@@ -217,30 +219,40 @@ export function NpanelDeployForm({
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Check className="h-3 w-3" />
             <span>
-              <span className="font-mono">{subdomain.trim()}.{domain}</span> is available.
+              <Trans
+                i18nKey="npanelAvailable"
+                values={{ hostname: `${subdomain.trim()}.${domain}` }}
+                components={{ host: <span className="font-mono" /> }}
+              />
             </span>
           </div>
         )}
 
         {nameState.kind === 'mine' && (
           <p className="text-xs text-muted-foreground">
-            Updating <span className="font-mono">{subdomain.trim()}.{domain}</span>.
+            <Trans
+              i18nKey="npanelUpdating"
+              values={{ hostname: `${subdomain.trim()}.${domain}` }}
+              components={{ host: <span className="font-mono" /> }}
+            />
           </p>
         )}
 
         {nameState.kind === 'waiting' && (
           <div className="rounded-md border border-dashed p-3 space-y-2">
             <p className="text-sm">
-              <span className="font-mono">{subdomain.trim()}.{domain}</span> is being held for you.
+              <Trans
+                i18nKey="npanelHeldTitle"
+                values={{ hostname: `${subdomain.trim()}.${domain}` }}
+                components={{ host: <span className="font-mono" /> }}
+              />
             </p>
             <p className="text-xs text-muted-foreground">
-              You published it before {domain} moved to this gateway. It is being served from an
-              archive until you take it back, which publishes your own copy and points the name at
-              it.
+              {t('npanelHeldBody', { domain })}
             </p>
             {onTakeBackSites && (
               <Button type="button" variant="outline" size="sm" onClick={onTakeBackSites}>
-                Take back your sites
+                {t('npanelTakeBack')}
               </Button>
             )}
           </div>
@@ -255,24 +267,25 @@ export function NpanelDeployForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="npanel-title">Site Title</Label>
+        <Label htmlFor="npanel-title">{t('nsiteSiteTitle')}</Label>
         <Input
           id="npanel-title"
           value={siteTitle}
           onChange={(e) => handleSiteTitleChange(e.target.value)}
-          placeholder="My Nostr Site"
+          placeholder={t('nsiteSiteTitlePlaceholder')}
         />
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="npanel-description">
-          Description <span className="text-muted-foreground font-normal">(optional)</span>
+          {t('nsiteDescription')}{' '}
+          <span className="text-muted-foreground font-normal">{t('nsiteOptional')}</span>
         </Label>
         <Textarea
           id="npanel-description"
           value={siteDescription}
           onChange={(e) => handleSiteDescriptionChange(e.target.value)}
-          placeholder="A short description of this site…"
+          placeholder={t('nsiteDescriptionPlaceholder')}
           rows={3}
         />
       </div>

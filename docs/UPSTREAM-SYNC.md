@@ -7,7 +7,7 @@ what is deliberately not being adopted.
 
 - **Reference checkout**: `/projects/shakespeare-9-22-0` (version 9.22.0, with git history)
 - **Marlowe target version**: see `package.json`
-- **Last updated**: 2026-12-19 (Marlowe 10.36.0)
+- **Last updated**: 2026-12-19 (Marlowe 10.37.0)
 
 ## The Rules
 
@@ -57,7 +57,7 @@ Legend: ✅ ported · 🔜 planned · ⏸️ deferred · ❌ deliberately not
 | 9.19.0 | Message queue | ✅ | 10.33.0 |
 | 9.18.0 | Deploy progress | ✅ | 10.34.0 |
 | 9.18.0 | Background deploys + cancel | ✅ | 10.36.0 |
-| 9.18.0 | Preview signer (NIP-07 in the iframe) | 🔜 | |
+| 9.18.0 | Preview signer (NIP-07 in the iframe) | ✅ | 10.37.0 |
 | 9.21.2 | Lockfile support (npm/pnpm/yarn/bun) | 🔜 | |
 | 9.17.0 | Python (Pyodide) | 🔜 | |
 | 9.17.0 | Typecheck (real tsc in a worker) | 🔜 | |
