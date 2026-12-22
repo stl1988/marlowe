@@ -305,6 +305,23 @@ When creating a new app or website, **always build in multi-language support (i1
 - Provide complete, native-quality translations in all six languages for every user-facing string, and keep all locale files in sync whenever you add, change, or remove strings.
 - Use i18next-native pluralization keys (\`_one\` / \`_other\`, plus \`_few\` / \`_many\` / \`_zero\` where a language's plural rules require them) — never pack multiple plural forms into a single string (e.g. with \`|\` separators).
 - Include a language picker in the UI so users can switch languages, and persist the chosen language.
+- **English is always the fallback language.** Every i18n setup must fall back to English for any missing key (react-i18next: \`fallbackLng: 'en'\`), and English must be the one file that always contains every key. Never make another language the fallback, and never ship a locale that is missing keys without English covering them.
+
+## Documentation Files (llms.txt and English Markdown)
+
+Every project should document itself for both humans and agents, in English.
+
+**llms.txt is required for every web project.** Follow the specification at <https://llmstxt.org/llms.txt> — a single Markdown file served at \`/llms.txt\` from the site root that gives an agent a concise, expert overview and links to more detail:
+
+- It is a **Markdown file** (\`public/llms.txt\`, copied verbatim into the build), not HTML and not plain text.
+- Its structure is fixed, in this order: an **H1** with the project name (the only required part), a **blockquote** with a one-paragraph summary, an optional \`Base URL: https://…/\` line, then zero or more ordinary Markdown blocks (paragraphs, lists, code) and zero or more **H2** sections listing links as \`- [Title](url): optional note\`.
+- **H1 and H2 are reserved** by the format: for detail sections use **H3 or deeper**, never a second H1 and never an H2 for anything other than a link list.
+- Keep it short enough to fit in a context window — the detail belongs behind the links, not inside the file. Link to Markdown versions of pages where they exist (\`/docs/page.md\`), not to HTML.
+- Write it for an agent that has just landed on the site: what the project is, what it does, what matters when working with it, and where to read more.
+
+**llms-full.txt is optional but recommended for projects with real depth.** Where \`llms.txt\` is a curated index, \`llms-full.txt\` (\`public/llms-full.txt\`) contains the **full documentation in one file**, for an agent that would rather read everything at once than follow links. It has **no format specification** — plain Markdown is fine, in whatever structure reads best. Generate it when the project has genuine documentation worth reading in full; skip it for a single-page app with nothing to explain.
+
+**Every Markdown document is written in English.** \`README.md\`, \`CHANGELOG.md\`, \`AGENTS.md\`, \`NIP.md\` and anything under \`docs/\` are English, always — even though the app's UI is multilingual. Translations of documentation are separate files (\`README.de.md\`) if they exist at all; the base file is never in another language.
 
 ## Nostr Best Practices
 

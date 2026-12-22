@@ -4,7 +4,7 @@ import { publishToRelays } from './publishToRelays';
 import mime from 'mime';
 import { nip19 } from 'nostr-tools';
 import type { JSRuntimeFS } from '../JSRuntime';
-import type { DeployAdapter, DeployOptions, DeployResult, NsiteDeployConfig } from './types';
+import type { DeployAdapter, DeployOptions, DeployProgress, DeployResult, NsiteDeployConfig } from './types';
 import {
   buildNsiteUrl,
   buildNsiteSnapshotUrl,
@@ -397,9 +397,16 @@ export class NsiteAdapter implements DeployAdapter {
     const pubkey = await this.signer.getPublicKey();
     const npub = nip19.npubEncode(pubkey);
 
+    const { onProgress } = options;
+    /** Report progress, tolerating an adapter call with no reporter. */
+    const progress = (stageKey: string, detail?: string, fraction?: number) =>
+      onProgress?.({ stage: stageKey, stageKey, detail, fraction });
+
     // ── Step 1: Walk dist/ and read + hash all files ──────────────────────────
+    progress('deployStageHashing');
     const allFiles: FileEntry[] = [];
     await this.collectFiles(distPath, '', allFiles);
+    progress('deployStageHashingDone', undefined, 1);
 
     if (allFiles.length === 0) {
       throw new Error('No files found in dist directory.');
@@ -424,16 +431,24 @@ export class NsiteAdapter implements DeployAdapter {
     // re-signed for the site itself. This is what lets a version be preserved
     // on its own, without a full deploy.
     if (this.snapshotOnly) {
-      return this.publishOnlySnapshot({ projectPath, files, skippedFiles });
+      return this.publishOnlySnapshot({ projectPath, files, skippedFiles, onProgress });
     }
 
     // ── Step 2: Pre-sign batched BUD-02 auth tokens ───────────────────────────
     // One kind-24242 event covers up to UPLOAD_AUTH_BATCH_SIZE sha256 hashes,
     // dramatically reducing signer calls when using remote signers/bunkers.
+    const batchTotal = Math.ceil(files.length / UPLOAD_AUTH_BATCH_SIZE);
     const authTokenMap = new Map<string, string>();
     for (let i = 0; i < files.length; i += UPLOAD_AUTH_BATCH_SIZE) {
       const batch = files.slice(i, i + UPLOAD_AUTH_BATCH_SIZE);
       const hashes = batch.map(f => f.sha256);
+      // Signing with a remote signer is the slowest part after uploading, so
+      // the batch counter is what tells the user it is still moving.
+      progress(
+        'deployStageSigning',
+        `${String(i / UPLOAD_AUTH_BATCH_SIZE + 1)}/${String(batchTotal)}`,
+        i / files.length,
+      );
       const authHeader = await createBatchUploadAuth(this.signer, hashes);
       for (const hash of hashes) {
         authTokenMap.set(hash, authHeader);
@@ -477,6 +492,15 @@ export class NsiteAdapter implements DeployAdapter {
             list.push(`${serverBase}: ${reason}`);
             failuresByPath.set(file.path, list);
           }
+
+          // Count against the unique blobs that landed somewhere, not against
+          // per-server attempts: every server uploads the same list, so an
+          // attempt counter would race past the total.
+          progress(
+            'deployStageUploading',
+            `${String(uploadedSha256s.size)}/${String(files.length)}`,
+            files.length > 0 ? uploadedSha256s.size / files.length : 1,
+          );
         }),
       ),
     );
@@ -500,6 +524,7 @@ export class NsiteAdapter implements DeployAdapter {
     // ── Step 4: Build the site manifest event ────────────────────────────────
     // kind 35128 for named sites (has siteIdentifier / d tag)
     // kind 15128 for root site (no d tag)
+    progress('deployStageManifest');
     const isNamedSite = Boolean(this.siteIdentifier);
     const manifestKind = isNamedSite ? NSITE_NAMED_SITE_KIND : NSITE_ROOT_SITE_KIND;
 
@@ -552,6 +577,7 @@ export class NsiteAdapter implements DeployAdapter {
 
     let manifestEvent: NostrEvent;
     try {
+      progress('deployStageSigningManifest');
       manifestEvent = await signEventWithRetry(this.signer, manifestTemplate);
     } catch (error) {
       throw new Error(describeSigningFailure(error, manifestTemplate, files.length));
@@ -564,7 +590,9 @@ export class NsiteAdapter implements DeployAdapter {
     // Relay by relay, because the site is only as findable as the relays that
     // actually took it, and publishing to the group as a whole reports success
     // the moment one of them does — throwing away what the others said.
+    progress('deployStagePublishing');
     const publish = await publishToRelays(this.nostr, manifestEvent, this.relayUrls);
+    progress('deployStagePublishing', `${String(publish.accepted.length)}/${String(this.relayUrls.length)}`, 1);
 
     // ── Step 5b: Publish a manifest snapshot (NIP-5A, kind 5128) ─────────────
     // A snapshot preserves this exact version addressably by event id, so a
@@ -722,7 +750,11 @@ export class NsiteAdapter implements DeployAdapter {
    * batch of {@link UPLOAD_AUTH_BATCH_SIZE}, so a snapshot of an unchanged site
    * costs no uploads and no signer calls at all.
    */
-  private async ensureBlobsAvailable(files: FileEntry[], serverBases: string[]): Promise<number> {
+  private async ensureBlobsAvailable(
+    files: FileEntry[],
+    serverBases: string[],
+    onProgress?: (progress: DeployProgress) => void,
+  ): Promise<number> {
     if (serverBases.length === 0) {
       throw new Error('No Blossom servers are configured, so a snapshot could not be served.');
     }
@@ -731,14 +763,24 @@ export class NsiteAdapter implements DeployAdapter {
     // exist on one server for the site to load, because every server is listed
     // as a hint in the manifest.
     const present = new Map<string, boolean>();
+    let checked = 0;
 
     await runConcurrent(files, UPLOAD_CONCURRENCY, async (file) => {
       for (const serverBase of serverBases) {
         if (await blobExistsOnServer(serverBase, file.sha256)) {
           present.set(file.sha256, true);
-          return;
+          break;
         }
       }
+      // Checking every blob against every server is what takes the time here,
+      // so this is the progress the user actually waits on.
+      checked++;
+      onProgress?.({
+        stage: `Checking files on storage servers`,
+        stageKey: 'deployStageCheckingBlobs',
+        detail: `${String(checked)}/${String(files.length)}`,
+        fraction: files.length > 0 ? checked / files.length : 1,
+      });
     });
 
     const missing = files.filter(f => !present.has(f.sha256));
@@ -798,8 +840,9 @@ export class NsiteAdapter implements DeployAdapter {
     projectPath: string;
     files: FileEntry[];
     skippedFiles: string[];
+    onProgress?: (progress: DeployProgress) => void;
   }): Promise<DeployResult> {
-    const { files, skippedFiles } = options;
+    const { files, skippedFiles, onProgress } = options;
 
     const pubkey = await this.signer.getPublicKey();
     const npub = nip19.npubEncode(pubkey);
@@ -812,7 +855,8 @@ export class NsiteAdapter implements DeployAdapter {
     // an earlier upload quietly failed — the gateway answers a reader with
     // "Bad Gateway: Unable to retrieve the requested file from storage servers".
     // So check first, and upload only what is genuinely absent.
-    const uploadedCount = await this.ensureBlobsAvailable(files, serverBases);
+    onProgress?.({ stage: 'Checking files on storage servers', stageKey: 'deployStageCheckingBlobs' });
+    const uploadedCount = await this.ensureBlobsAvailable(files, serverBases, onProgress);
 
     const pathTags: string[][] = files.map(f => ['path', f.path, f.sha256]);
 

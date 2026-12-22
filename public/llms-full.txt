@@ -1,0 +1,402 @@
+# Marlowe — Full Documentation
+
+Complete documentation for Marlowe v10.34.0, an open-source, browser-based
+AI-powered app builder that is a fork of [Shakespeare](https://shakespeare.diy).
+
+This file is the "read everything at once" companion to
+[llms.txt](/llms.txt). It has no format specification — it is simply the whole
+documentation, in whatever structure reads best. Use `llms.txt` when you want a
+curated overview and links; use this file when you want the full picture without
+following anything.
+
+- **Homepage**: https://marlowe.shakespeare.wtf
+- **nsite mirror**: https://47h1rs70oqaspur8bichfzalg0wnassb8d7tslfacl7hwyaxhkmarlowe.nsite.lol
+- **Source**: https://github.com/stl1988/marlowe
+- **License**: GNU AGPL v3
+
+---
+
+## 1. What Marlowe is
+
+Marlowe is a web-based development environment where a user describes what they
+want to build in natural language and an AI assistant writes, modifies, builds
+and deploys the code — entirely inside the browser.
+
+There is no backend. Project files live in IndexedDB through
+[LightningFS](https://github.com/isomorphic-git/lightning-fs); AI provider keys
+live in localStorage; Git runs through
+[isomorphic-git](https://github.com/isomorphic-git/isomorphic-git). The only
+network services involved are the ones the user configures: an AI provider
+(OpenAI, Anthropic, OpenRouter, xAI, ZAI, DeepSeek, PayPerQ, Shakespeare AI,
+Meridian, …) and, optionally, a deployment target.
+
+### What it is for
+
+Marlowe is specialised for building React + TypeScript applications. It
+compiles them in the browser with
+[esbuild-wasm](https://www.npmjs.com/package/esbuild-wasm) and a set of custom
+plugins, so any project can be edited but only compatible projects can be
+previewed live inside Marlowe.
+
+### The browser as the environment
+
+This matters for anyone writing code for Marlowe or reasoning about its limits:
+
+- **Storage is per browser.** Clearing site data can remove projects. Export/import
+  (Settings → Storage) or Git sync moves them between browsers.
+- **AI credit balances are per identity, not per browser.** With Nostr-linked
+  providers (PayPerQ, Shakespeare AI) the balance follows the user's Nostr key.
+- **No central Marlowe server** stores user data or credits.
+
+---
+
+## 2. What makes Marlowe different from Shakespeare
+
+Marlowe is a hard fork of Shakespeare. The architecture and most of the codebase
+are shared; the differences are deliberate and are listed here because they are
+the things most likely to surprise someone reading upstream documentation.
+
+### Branding and deployment
+
+- Teal/amber palette instead of purple; the logo is a teal quill with a cyan spark.
+- All PWA/install icons are Marlowe assets (`/icon-1024.png`,
+  `/icon-maskable-1024.png`, `/marlowe.svg`, `/marlowe-icon.webp`,
+  `/marlowe-maskable.svg`). PNG comes first because Android's WebAPK icon
+  extractor cannot decode WebP.
+- The Capacitor Android app (`android/`) uses the same launcher icon and name.
+- Deployed at https://marlowe.shakespeare.wtf and as an nsite (see above).
+
+### Nostr-first deployment
+
+The default deploy target is the Shakespeare npanel gateway
+(`npanel.shakespeare.to`). A deploy publishes an ordinary nsite manifest
+(NIP-5A kind 35128) under the user's own key and then asks the gateway — over
+NIP-98-authenticated HTTP — to point a `*.shakespeare.wtf` name at it. The site
+therefore stays readable by any nsite client even without the gateway.
+
+Plain nsite deploys are also available: root sites (kind 15128) and named sites
+(kind 35128). Every manifest carries the NIP-5A **aggregate site hash**
+(`["x", "<sha256>", "aggregate"]`), computed only from the `path` tags and
+independent of tag order.
+
+### Version snapshots
+
+A deploy can optionally publish a **manifest snapshot** (NIP-5A kind 5128) that
+keeps that exact version addressable by event id, at the canonical
+`https://v{snapshotIdB36}.{gateway}` address, even after the next deploy
+replaces the manifest. Snapshots copy the `path` tags and aggregate `x` tag
+verbatim and reference the captured site through an `a` tag (`A`/`app` lineage
+preserved). Snapshot publication is best-effort: a failure is reported next to
+the deploy result and never fails the deploy itself.
+
+Two rules follow from that, and they are not obvious:
+
+1. **A snapshot names blobs; it does not carry them.** Taking a snapshot of a
+   build whose files are not actually on a Blossom server produces a manifest
+   that reads as complete and answers every request with
+   *"Bad Gateway: Unable to retrieve the requested file from storage servers"*.
+   The adapter therefore checks every configured Blossom server first and uploads
+   only the genuinely missing blobs (`ensureBlobsAvailable()`).
+2. **Snapshots are linked on an nsite gateway, never on a name gateway.**
+   `v{snapshotId}` subdomains are served by nsite gateways; a gateway that hands
+   out claimed hostnames (like `shakespeare.wtf`) answers nothing there. The
+   snapshot gateway is a separate setting from the site's own domain.
+
+The snapshot history lives behind its own toolbar button. It costs no storage
+because every snapshot already is a public event: the list is read back from the
+relays by `kind: 5128` and the site's `a` tag. An empty result means "none
+found", not "none exist" — a relay may have dropped an old one.
+
+### System prompt
+
+The assistant introduces itself as Marlowe, describes the platform as a
+Shakespeare fork, and brands generated projects "Vibed with Marlowe" (upstream:
+"Vibed with Shakespeare"). Projects that were originally created in Shakespeare
+keep their Shakespeare badge alongside the Marlowe one.
+
+### Opinionated defaults for generated projects
+
+The default system prompt requires, among other things:
+
+- **i18n in six languages** from the start (English, German, French, Spanish,
+  Italian, Dutch) with a language picker and i18next-native pluralisation, unless
+  the user asks otherwise. **English is always the fallback language** and the one
+  file that always contains every key.
+- **An `llms.txt` for every web project**, following
+  <https://llmstxt.org/llms.txt>: a Markdown file at the site root with an H1
+  name, a blockquote summary, and H2 sections that list links. H1 and H2 are
+  reserved by the format; detail sections use H3 or deeper. An optional
+  `llms-full.txt` holds the full documentation in one file and has no format
+  requirement.
+- **English Markdown documents.** `README.md`, `CHANGELOG.md`, `AGENTS.md`,
+  `NIP.md` and everything under `docs/` is written in English, even though the
+  UI is multilingual.
+- **Sane Nostr data practices**: no sub-second relay timeouts, streaming event
+  fetching with incremental rendering.
+- **The exact list of virtual-shell commands**, so the agent never tries a
+  command that does not exist (`npm`, `node`, `python`, `apt`, …). Package
+  management and builds go through dedicated tools.
+- **A fully installable offline PWA** for every new web project: a
+  `manifest.webmanifest` and a hand-written static `public/sw.js`, registered
+  manually. Plugin-generated workers (including `vite-plugin-pwa`) are forbidden
+  because Marlowe's in-browser build does not run Vite plugins.
+- **BUD-10 Blossom URIs** for every project that touches Blossom: content-addressed
+  `blossom:<sha256>.<ext>` references with preserved `sz`/`xs`/`as` hints,
+  BUD-03 author-server resolution, fallback retrieval, and hash/size verification.
+
+### Features upstream does not have
+
+- **PayPerQ credits management**: live balance next to the session cost, and
+  crypto top-ups inside the app (Lightning with a 5% bonus, on-chain BTC,
+  Litecoin, Liquid, Monero).
+- **Economy Mode**: a per-project credit saver that works on two levels —
+  instructions in the system prompt *and* technical enforcement (old tool outputs
+  elided, step budget capped).
+- **Reasoning History toggle**: optionally send thinking traces back to the
+  provider for model/provider pairs that keep better context that way. The
+  default strips them, because re-sending traces re-bills them as input on every
+  turn.
+- **Prompt caching (opt-in)**: render the system prompt once per session so the
+  provider's cache keeps matching. Off by default; the previous behaviour
+  (rebuild every step) remains available and is the default because the caching
+  path is newer.
+- **Build progress in the chat**, so the phase is visible even when the preview
+  pane is unmounted on a small screen.
+- **Preview reminder budget**: on small screens the AI may ask the user to open
+  the Preview tab at most three times per prompt, enforced by a counter.
+- **A self-test loop guard**: the model is told not to build repeatedly without a
+  change, and `SessionManager` counts verification steps that happen with no file
+  change in between, warning and then stopping.
+- **A message queue**: messages sent while the AI is working wait, survive a
+  reload, and go out when the turn ends.
+- **Twelve UI languages**: English, German, Spanish, French, Italian, Dutch,
+  Polish, Portuguese, Chinese, Hausa, Yoruba, Igbo.
+- **A changelog page** at `/changelog` that renders `CHANGELOG.md` as real
+  Markdown.
+- **Nostr Settings Sync (NIP-78)**: back up and restore all settings across
+  devices, NIP-44 encrypted to the user's own key.
+
+---
+
+## 3. Architecture
+
+- **Frontend**: React 18, TypeScript, Vite, TailwindCSS 3, shadcn/ui, Radix UI.
+- **Nostr**: `@nostrify/nostrify`, `@nostrify/react`, `nostr-tools`, full
+  NIP-07/NIP-46 signer support.
+- **Storage**: LightningFS (IndexedDB) behind a virtual filesystem, plus
+  isomorphic-git for version control.
+- **Build pipeline**: esbuild-wasm in the browser, with custom plugins for ESM
+  CDN resolution, assets, workers and the virtual filesystem.
+- **AI**: any OpenAI-compatible endpoint; fal.ai supported natively for image
+  generation; Anthropic-style providers via their OpenAI-compatible gateways.
+- **Deployment**: npanel gateway (nsite + NIP-98 hostname claims), nsite,
+  Netlify, Vercel, Cloudflare Workers, Deno Deploy, Railway.
+- **PWA**: hand-written static `public/sw.js` plus manual registration.
+  `vite-plugin-pwa` and `workbox-window` are deliberately not dependencies.
+
+### The virtual filesystem
+
+```
+/
+├── projects/
+│   └── {projectId}/          # one directory per project
+│       ├── package.json
+│       ├── src/
+│       ├── public/
+│       └── dist/             # build output, created by a build
+├── config/
+│   ├── ai.json               # AI provider settings
+│   └── git.json              # Git credentials
+└── tmp/                      # scratch space
+```
+
+Per project, Marlowe also keeps state under `.git/`:
+
+- `.git/shakespeare/settings.json` — economy mode, reasoning history, prompt
+  caching
+- `.git/shakespeare/deploy.json` — deploy providers and the current one
+- `.git/ai/history/<session>.json` — the chat history for a session
+- `.git/ai/history/<session>.system.json` — the cached system prompt, when
+  prompt caching is on
+- `.git/ai/QUEUE.json` — messages waiting for the current turn to end
+
+### The shell
+
+The AI's shell is a **JavaScript reimplementation**, not a real bash. Only these
+commands exist: `cat`, `cd`, `clear`, `cp`, `curl`, `cut`, `date`, `diff`,
+`echo`, `env`, `find`, `git`, `grep`, `head`, `hexdump`, `ls`, `mkdir`, `mv`,
+`pwd`, `rm`, `sed`, `shakespeare`, `sort`, `tail`, `touch`, `tr`, `uniq`,
+`unzip`, `wc`, `which`, `whoami`, plus the built-ins `true`, `false`, `:`,
+`export`, `unset`, `exit`, `test`/`[`.
+
+There is no `npm`, `node`, `npx`, `python`, `pip`, `apt`, `awk` or `bash`.
+Package management uses `npm_add_package` / `npm_remove_package`; building uses
+`build_project`.
+
+The `git` command is a real implementation over isomorphic-git and supports a
+large subset of git: `init`, `status`, `add`, `commit`, `log`, `branch`,
+`checkout`, `remote`, `push`, `pull`, `fetch`, `clone`, `config`, `reset`,
+`diff`, `tag`, `show`, `stash`, `rm`, `mv`, `restore`, `switch`, `merge`,
+`revert`, `rev-parse`, `ls-files`, `clean`, `cherry-pick`, `rev-list`,
+`ls-tree`, `merge-base`, `cat-file`, `shortlog`, `grep`, `blame`, `describe`.
+Revisions resolve the way real git resolves them (`HEAD~2`, `main@{u}`,
+`abc123:src/app.tsx`, `:0:path`, `^{tree}`), and three-way merges produce real
+conflict markers.
+
+One Marlowe-specific safety check: `git push` fetches first and refuses to
+overwrite commits it has not seen, throwing `GitDivergedError`. This protects
+projects synced from more than one device.
+
+---
+
+## 4. Working in Marlowe
+
+### The interface
+
+- **Homepage** (`/`): describe what to build; the sidebar lists existing projects.
+- **Project view** (`/projects/:projectId`): chat on one side, preview or code on
+  the other. On screens narrower than 1080 px these become separate tabs.
+- **Settings**: preferences, AI providers, Git, deploy, Nostr, storage, system,
+  about.
+
+### Build progress
+
+`buildProject()` reports its phases itself — `init` → `bundle` →
+`workers`/`assets` → `write` → `public` → `done` — for every trigger: the
+preview's Build button, a file save, an auto-build, or the AI's `build_project`
+tool. `useBuildProgress` subscribes per project and `BuildProgressIndicator`
+renders the current phase in the chat.
+
+There is deliberately **no interval-driven heartbeat** in the build pipeline. A
+per-second `setInterval` that dispatched progress events caused every subscriber
+to re-render — including the preview — and starved the main thread during large
+esbuild-wasm runs, so a 9 MB bundle appeared to hang. Progress is emitted only at
+real phase boundaries; the elapsed-seconds counter is a local interval inside the
+indicator row.
+
+### Deploy progress
+
+Deploys report their stages through `DeployOptions.onProgress`: hashing files,
+signing upload tokens (with a batch counter — this is the slow part with a remote
+signer), uploading files (with a file counter), building the manifest, signing it,
+and publishing to relays (with a per-relay counter). Snapshot creation reports the
+blob check, which is what takes the time there. The UI shows the stage and a bar
+where a fraction is measurable.
+
+### Small screens and the preview
+
+Below 1080 px (`SMALL_SCREEN_BREAKPOINT` in `src/lib/viewport.ts`) chat, preview
+and code are separate tabs. The preview iframe is unmounted while the user chats,
+so no console output arrives and no app is running. The system prompt reports the
+live viewport and preview state so the AI does not try to debug a console that is
+not there.
+
+### Offline
+
+Marlowe is an installable PWA with a hand-written service worker: navigations are
+network-first with a cached `index.html` fallback (so the app survives an origin
+returning HTTP 502), hashed assets are cache-first, and only `response.ok`
+responses are ever cached. Update checks fail safe — any error means "stay on the
+installed version", and a new worker only activates on explicit confirmation.
+
+---
+
+## 5. Nostr integration
+
+### Queries
+
+Relay round-trips routinely take a second or more. Never use very short timeouts:
+
+```ts
+const events = await nostr.query([{ kinds: [1], limit: 20 }], {
+  signal: AbortSignal.any([signal, AbortSignal.timeout(1500)]),
+});
+```
+
+For feeds, stream events instead of awaiting a whole batch, and paginate by
+timestamp (`until`) rather than by page number.
+
+Combine related filters into one query (`kinds: [1, 6, 16]`) rather than issuing
+several, and sort the results in JavaScript afterwards.
+
+### Identifiers
+
+NIP-19 identifiers belong at the **root** of a URL (`/note1…`, `/npub1…`,
+`/naddr1…`), never nested under a path. `naddr` must always be decoded into
+`kinds` + `authors` + `#d` before it reaches a filter — the bech32 string itself
+is not a valid filter value.
+
+### Blossom and BUD-10
+
+Every project using Blossom must implement the BUD-10 URI schema, not just
+single-server HTTPS URLs: content-addressed `blossom:<sha256>.<ext>` references
+with `sz`, `xs` and `as` hints preserved, BUD-03 kind 10063 author-server
+resolution, fallback retrieval, and SHA-256/size verification. HTTPS URLs and
+NIP-94 tags stay supported for compatibility, but a single server URL must never
+be the only durable reference to a blob.
+
+### Encryption
+
+Use the signer; never ask for private keys.
+
+```ts
+if (!user.signer.nip44) throw new Error('Signer does not support NIP-44');
+const encrypted = await user.signer.nip44.encrypt(user.pubkey, 'hello');
+```
+
+---
+
+## 6. Deploy targets
+
+| Provider | What it does | Needs |
+|---|---|---|
+| npanel (default) | Publishes an nsite, then claims a `*.shakespeare.wtf` name for it | Nostr login |
+| nsite | Publishes an nsite under your key; readable by any nsite gateway | Nostr login |
+| Netlify | Uploads the build to Netlify | API token |
+| Vercel | Uploads the build to Vercel | API token |
+| Cloudflare Workers | Deploys as a Worker, optionally with a `worker.ts` | API token, account ID |
+| Deno Deploy | Deploys to Deno Deploy | API token, org ID |
+| Railway | Deploys via Railway's GraphQL API | API token |
+
+Source maps (`*.map`) are skipped: they are development artifacts, roughly double
+the upload volume, and often exceed Blossom limits.
+
+Upload timeouts scale with file size, so a large blob on a slow connection is not
+cut off by a fixed deadline. When an upload fails, the error names each file, its
+size, and what the server said.
+
+---
+
+## 7. Source layout
+
+- `src/lib/system.ts` — the system prompt template (Nunjucks) with Marlowe branding
+- `src/lib/SessionManager.ts` — the generation loop, sessions, queue, prompt resolving
+- `src/lib/DotAI.ts` — `.git/ai` and `.git/shakespeare` state (history, settings, queue)
+- `src/lib/build/` — the esbuild-wasm pipeline and its plugins
+- `src/lib/commands/` — the virtual shell, including the full `git/` tree
+- `src/lib/deploy/` — adapters for every deploy target, plus nsite primitives
+- `src/lib/tools/` — the tools the AI can call
+- `src/components/Shakespeare/` — chat, composer, file tree, editor, preview
+- `src/pages/` — routes
+- `src/locales/` — the twelve translation files
+- `docs/UPSTREAM-SYNC.md` — the living record of the port to Shakespeare 9.22.0
+
+### Conventions
+
+- **Never use `any`.**
+- **Every user-facing string goes through i18n**, in all twelve locales.
+- **English is the fallback language** and the locale that always has every key.
+- **Markdown documents are English.**
+- **Do not touch the build pipeline** without a very good reason, and never add an
+  interval-driven heartbeat to it.
+- **One feature per release**, with its own version bump and commit.
+
+---
+
+## 8. Licensing and lineage
+
+Marlowe is licensed under the GNU AGPL v3. It is a fork of
+[Shakespeare](https://shakespeare.diy), which is itself open source, and it
+continues that project's mission of a free, private, client-side AI development
+environment. Upstream features are ported incrementally and one at a time; the
+status of that work is in `docs/UPSTREAM-SYNC.md`.

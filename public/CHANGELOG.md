@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.34.0] - 2026-12-19
+
+### Added
+- **Live progress for deploys and snapshots** (from Shakespeare 9.18.0): both now report where they have got to, with a stage label and a progress bar where a fraction is measurable. The stages are the real ones — hashing files, signing upload tokens (with a batch counter, which is the slow part with a remote signer), uploading files (with a file counter), building the manifest, signing it, and publishing to relays (with a per-relay counter). Snapshot creation reports the blob check, which is what takes the time there. `DeployOptions.onProgress` carries it; adapters that report nothing still work.
+- **`src/lib/deploy/deployJobs.ts` + `useDeployJob`**: a module-level store so a deploy outlives the component that started it. A late progress event from an abandoned deploy cannot overwrite a finished one.
+- **`public/llms-full.txt`**: the complete documentation in one file, alongside [`llms.txt`](https://llmstxt.org/llms.txt). Where `llms.txt` is a curated index, this holds everything — architecture, the virtual filesystem, the shell's real command set, deploy targets, source layout and conventions.
+
+### Changed
+- **The system prompt now requires `llms.txt` for every web project**, following the specification: a Markdown file at the site root with an H1 name, a blockquote summary, and H2 sections listing links. H1 and H2 are reserved by the format, so detail sections use H3 or deeper. An optional `llms-full.txt` holds the full documentation and has no format requirement.
+- **Markdown documents are English** — the system prompt now states this explicitly for `README.md`, `CHANGELOG.md`, `AGENTS.md`, `NIP.md` and everything under `docs/`. The UI stays multilingual; the documentation does not.
+- **English is stated as the fallback language** for every i18n setup, and as the one locale that must always contain every key.
+- **`docs/UPSTREAM-SYNC.md` is now in English**, like every other Markdown document in the repository.
+- **`public/llms.txt` gained a `Base URL` line, a pointer to `llms-full.txt`, and a short explanation of what the file is for** — the three things the specification asks for at the top of the file.
+
+### Notes
+- **i18n check result**: `fallbackLng: 'en'` is correctly set in `src/lib/i18n.ts`, so the fallback was never the problem. The gap is elsewhere: `pt`, `zh`, `ha`, `yo` and `ig` are missing 85–101 keys compared with English (for example `addRelay`, `imageModel`, `projectTemplatesDescription`, `skills`, `write`). They fall back to English at runtime, so nothing is broken — but those users see English in those places. Filling them is its own task; this release only reports it.
+
 ## [10.33.0] - 2026-12-19
 
 ### Added

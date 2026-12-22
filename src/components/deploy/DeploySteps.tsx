@@ -29,7 +29,7 @@ import { CloudflareDeployForm } from '@/components/deploy/CloudflareDeployForm';
 import { DenoDeployForm } from '@/components/deploy/DenoDeployForm';
 import { RailwayDeployForm } from '@/components/deploy/RailwayDeployForm';
 import { cn } from '@/lib/utils';
-import { DeployAdapter, type DeployResult } from '@/lib/deploy/types';
+import { DeployAdapter, type DeployProgress, type DeployResult } from '@/lib/deploy/types';
 import { NpanelAdapter } from '@/lib/deploy/NpanelAdapter';
 import { NsiteAdapter } from '@/lib/deploy/NsiteAdapter';
 import { NetlifyAdapter } from '@/lib/deploy/NetlifyAdapter';
@@ -158,6 +158,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
 
   const [selectedProviderId, setSelectedProviderId] = useState<string>('');
   const [isDeploying, setIsDeploying] = useState(false);
+  const [deployProgress, setDeployProgress] = useState<DeployProgress | undefined>(undefined);
   const [deployResult, setDeployResult] = useState<DeployResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isNpanelFormValid, setIsNpanelFormValid] = useState(true);
@@ -286,6 +287,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     setIsDeploying(true);
     setError(null);
     setDeployResult(null);
+    setDeployProgress(undefined);
 
     try {
       const projectPath = `${projectsPath}/${projectId}`;
@@ -446,6 +448,7 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
       const result = await adapter.deploy({
         projectId,
         projectPath,
+        onProgress: (progress) => setDeployProgress(progress),
       });
 
       // Save project-specific settings (updateSettings now automatically sets currentProvider)
@@ -1174,6 +1177,26 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
                     )}
                   </AlertDescription>
                 </Alert>
+              )}
+
+              {/* Live progress: the stage name and a bar when it can be measured */}
+              {isDeploying && deployProgress && (
+                <div className="space-y-1" aria-live="polite">
+                  <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{deployProgress.stageKey ? t(deployProgress.stageKey) : deployProgress.stage}</span>
+                    {deployProgress.detail && (
+                      <span className="shrink-0 font-mono tabular-nums">{deployProgress.detail}</span>
+                    )}
+                  </div>
+                  {typeof deployProgress.fraction === 'number' && (
+                    <div className="h-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full bg-primary transition-[width] duration-300"
+                        style={{ width: `${String(Math.round(deployProgress.fraction * 100))}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
               )}
 
               {selectedProvider && (

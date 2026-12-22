@@ -29,6 +29,7 @@ import { useToast } from '@/hooks/useToast';
 import { readNsiteVfsConfig } from '@/lib/nsiteConfig';
 import { DEFAULT_SNAPSHOT_GATEWAY } from '@/lib/utils/nsite';
 import { NsiteAdapter } from '@/lib/deploy/NsiteAdapter';
+import type { DeployProgress } from '@/lib/deploy/types';
 import { NostrURI } from '@/lib/NostrURI';
 
 interface SnapshotButtonProps {
@@ -103,6 +104,7 @@ function SnapshotPanel({ projectId, projectName }: { projectId: string; projectN
   const projectPath = `${projectsPath}/${projectId}`;
 
   const [creating, setCreating] = useState(false);
+  const [progress, setProgress] = useState<DeployProgress | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   // Which site these snapshots belong to. A gateway deploy (npanel) names the
@@ -157,6 +159,7 @@ function SnapshotPanel({ projectId, projectName }: { projectId: string; projectN
 
     setCreating(true);
     setError(null);
+    setProgress(undefined);
 
     try {
       if (nsiteProvider?.type !== 'nsite') {
@@ -181,7 +184,11 @@ function SnapshotPanel({ projectId, projectName }: { projectId: string; projectN
         snapshotOnly: true,
       });
 
-      await adapter.deploy({ projectId, projectPath });
+      await adapter.deploy({
+        projectId,
+        projectPath,
+        onProgress: setProgress,
+      });
 
       toast({ title: t('snapshotsCreated') });
       await queryClient.invalidateQueries({ queryKey: ['snapshots'] });
@@ -229,6 +236,26 @@ function SnapshotPanel({ projectId, projectName }: { projectId: string; projectN
                 <span className="ml-1">{t('snapshotsCreateAction')}</span>
               </Button>
             </div>
+
+            {/* Live progress: checking every blob against every server is the slow part */}
+            {creating && progress && (
+              <div className="space-y-1" aria-live="polite">
+                <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{progress.stageKey ? t(progress.stageKey) : progress.stage}</span>
+                  {progress.detail && (
+                    <span className="shrink-0 font-mono tabular-nums">{progress.detail}</span>
+                  )}
+                </div>
+                {typeof progress.fraction === 'number' && (
+                  <div className="h-1 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full bg-primary transition-[width] duration-300"
+                      style={{ width: `${String(Math.round(progress.fraction * 100))}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {error && (
               <div className="flex items-start gap-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive">

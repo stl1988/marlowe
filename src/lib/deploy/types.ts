@@ -6,6 +6,25 @@ export interface DeployOptions {
   projectId: string;
   /** Path to the project directory */
   projectPath: string;
+  /**
+   * Called as the deploy moves along, for adapters that can say how far it has
+   * got. Purely informational: an adapter that reports nothing still works.
+   */
+  onProgress?: (progress: DeployProgress) => void;
+  /** Aborts the deploy, for adapters that can stop partway. */
+  signal?: AbortSignal;
+}
+
+/** Where a deploy has got to, phrased for the person waiting on it. */
+export interface DeployProgress {
+  /** What is happening now, e.g. "Uploading files". */
+  stage: string;
+  /** Translation key for {@link stage}, so the UI can localise it. */
+  stageKey?: string;
+  /** How much of this stage is done, 0–1, when that can be measured. */
+  fraction?: number;
+  /** Supporting figures, e.g. "12 of 40 files". */
+  detail?: string;
 }
 
 export interface DeployResult {
