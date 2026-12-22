@@ -1,5 +1,24 @@
 # Changelog
 
+## [10.34.1] - 2026-12-19
+
+### Fixed
+- **Filled the missing translations** reported in 10.34.0. Key coverage against English is now complete for all twelve languages apart from plural forms a language does not use:
+
+  | Language | Missing before | Missing now |
+  |---|---|---|
+  | Portuguese | 92 | 0 |
+  | Chinese | 99 | 0 (no `_one` forms — Chinese has none) |
+  | Hausa | 101 | 0 |
+  | Yoruba | 104 | 0 |
+  | Igbo | 104 | 0 |
+
+- **What was missing**, all of it from the plugin, MCP, project-template, relay-sync, Sentry/Plausible and offline-cache settings screens: `plugins`/`pluginAdded`/`pluginSynced`/`pluginDeleted` and their failure messages, the whole `mcpServer*` group, the whole `projectTemplate*` group, `relayUrl`/`relayList*`/`relaysSynced`/`syncingRelays`, `additionalInstructions`, `corsProxyOrigins`, `sentryDsn`/`shareErrorReports`, the Plausible fields, `imageModel`/`falai*`, `offlineCache`/`clearCache`/`cacheSize`, `apiAuthenticationFailed`/`invalidApiKey`/`checkApiKeySettings`, and the `read`/`write`/`sync`/`syncing`/`deleting`/`cloning` action labels.
+
+### Notes
+- **The `toolsDiscovered` gap is not a gap**: English has a single string, while Chinese, Hausa, Yoruba and Igbo have `_one`/`_other` (or only `_other`). i18next resolves the plural form directly, so the base key is not needed. The remaining "missing" entries in the comparison are exactly these, plus the `_one` forms Chinese does not use.
+- **Translations were written for these screens specifically** rather than machine-translated word for word, so the vocabulary matches what the rest of each locale already uses (e.g. Hausa `aiki` for project, `uwar garke` for server).
+
 ## [10.34.0] - 2026-12-19
 
 ### Added
