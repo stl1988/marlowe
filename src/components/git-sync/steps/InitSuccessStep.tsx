@@ -1,7 +1,10 @@
 import { CheckCircle2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { StepProps } from '../types';
 
 export function InitSuccessStep(_props: StepProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="flex flex-col items-center justify-center py-8 space-y-4">
       <div className="relative">
@@ -9,9 +12,9 @@ export function InitSuccessStep(_props: StepProps) {
         <div className="absolute inset-0 h-20 w-20 rounded-full bg-green-500/20 animate-ping" />
       </div>
       <div className="text-center space-y-1">
-        <h3 className="font-semibold text-lg">Successfully Synced!</h3>
+        <h3 className="font-semibold text-lg">{t('gitSyncSuccessTitle')}</h3>
         <p className="text-sm text-muted-foreground">
-          Your code has been synced to the remote repository.
+          {t('gitSyncSuccessDescription')}
         </p>
       </div>
     </div>

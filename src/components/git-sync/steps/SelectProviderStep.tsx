@@ -1,4 +1,5 @@
 import { Zap, GitBranch } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Label } from '@/components/ui/label';
 import { ExternalFavicon } from '@/components/ExternalFavicon';
 import { useGitSettings } from '@/hooks/useGitSettings';
@@ -8,6 +9,7 @@ import type { SelectProviderStepProps, ProviderOption } from '../types';
 export function SelectProviderStep({
   onSelectProvider,
 }: SelectProviderStepProps) {
+  const { t } = useTranslation();
   const { settings } = useGitSettings();
 
   const providerOptions: ProviderOption[] = [
@@ -31,7 +33,7 @@ export function SelectProviderStep({
     })),
     {
       id: 'other',
-      name: 'Other',
+      name: t('gitSyncProviderOther'),
       icon: <GitBranch className="h-4 w-4" />,
     },
   ];
@@ -39,14 +41,14 @@ export function SelectProviderStep({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="font-semibold mb-1">Sync your code to git</h3>
+        <h3 className="font-semibold mb-1">{t('gitSyncSelectProviderTitle')}</h3>
         <p className="text-sm text-muted-foreground">
-          Choose a provider to sync your project
+          {t('gitSyncSelectProviderDescription')}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground">Select Provider</Label>
+        <Label className="text-xs text-muted-foreground">{t('gitSyncSelectProviderLabel')}</Label>
         <div className="flex flex-wrap gap-2">
           {providerOptions.map((provider) => (
             <button

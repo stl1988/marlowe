@@ -1,5 +1,20 @@
 # Changelog
 
+## [10.35.0] - 2026-12-19
+
+### Fixed
+- **The git-sync dialog (cloud button) was entirely hardcoded English.** Every step, button and error message was a plain string, so not one of them changed with the UI language. Now translated in all twelve languages:
+  - **Provider selection**: the heading, the description, the "Select Provider" label, and the "Other" option.
+  - **Success screen**: the confirmation and its explanation.
+  - **Force Pull dialog**: the title, the warning paragraph (with `completely reset your local repository` kept bold), the three "what will be deleted" bullets, and both buttons.
+  - **Force Push dialog**: same, including the "the entire commit history will be replaced" line that was previously only in English.
+  - **Every error path**: the `GitDivergedError` message about changes from another device, merge-not-supported, fast-forward failure, push rejected (with its different wording for first-time setup versus a normal sync), and the HTTP errors — 401 (expired credentials or API token, with an inline link to Git settings), 403 (missing push or access permission), and 404 (repository not found).
+- **The deploy dialog (rocket button) was mostly hardcoded English**: its heading, description, the Deploy button and the "Deploying…" state. They now use `deployDialogTitle`, `deployDialogDescription`, `deploy` and `deploying`, in all twelve languages.
+
+### Notes
+- **Two dialogs remain partly untranslated** and are the next step: the individual provider forms (Netlify, Vercel, Cloudflare, Deno, Railway, npanel, nsite) and the remaining steps of the git-sync flow (`ConfigureRepoStep`, `SyncStep`). Those are ~4000 lines across eleven files and are being done separately rather than in one risky change.
+- **`Trans` is used where a translation contains markup**, so the emphasis and the inline "Git Settings" link survive translation instead of being concatenated in code.
+
 ## [10.34.2] - 2026-12-19
 
 ### Fixed

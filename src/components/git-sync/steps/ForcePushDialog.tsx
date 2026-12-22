@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation, Trans } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,8 @@ export function ForcePushDialog({
   onConfirm,
   remoteName,
 }: ForcePushDialogProps) {
+  const { t } = useTranslation();
+
   const handleConfirm = () => {
     onOpenChange(false);
     onConfirm();
@@ -33,25 +36,31 @@ export function ForcePushDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-destructive" />
-            Force Push to {remoteName}?
+            {t('gitSyncForcePushTitle', { remoteName })}
           </DialogTitle>
           <DialogDescription className="space-y-3">
             <p>
-              This will <strong className="text-destructive">completely overwrite the commit history on {remoteName}</strong> with your local version, permanently deleting any commits and changes on {remoteName} that don't exist locally.
+              <Trans
+                i18nKey="gitSyncForcePushBody"
+                values={{ remoteName }}
+                components={{ overwrite: <strong className="text-destructive" /> }}
+              />
             </p>
             <div className="rounded-md bg-destructive/10 p-3 text-sm border border-destructive/20">
-              <p className="font-medium text-destructive mb-1">What will be deleted from {remoteName}:</p>
+              <p className="font-medium text-destructive mb-1">
+                {t('gitSyncForcePushDeletedHeading', { remoteName })}
+              </p>
               <ul className="list-disc list-outside space-y-1 text-muted-foreground ml-5">
-                <li>All commits on {remoteName} that aren't in your local repository</li>
-                <li>Any work by other contributors not in your local copy</li>
-                <li>The entire commit history will be replaced with your local&nbsp;history</li>
+                <li>{t('gitSyncForcePushDeletedCommits', { remoteName })}</li>
+                <li>{t('gitSyncForcePushDeletedWork')}</li>
+                <li>{t('gitSyncForcePushDeletedHistory')}</li>
               </ul>
             </div>
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('gitSyncCancel')}
           </Button>
           <Button
             onClick={handleConfirm}
@@ -59,7 +68,7 @@ export function ForcePushDialog({
             className="gap-2"
           >
             <AlertTriangle className="h-4 w-4" />
-            Force Push
+            {t('gitSyncForcePush')}
           </Button>
         </DialogFooter>
       </DialogContent>

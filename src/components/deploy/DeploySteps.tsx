@@ -889,9 +889,9 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="font-semibold mb-1">Deploy your project</h3>
+        <h3 className="font-semibold mb-1">{t('deployDialogTitle')}</h3>
         <p className="text-sm text-muted-foreground">
-          Choose a provider to deploy your project
+          {t('deployDialogDescription')}
         </p>
       </div>
 
@@ -1218,12 +1218,12 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
                   {isDeploying ? (
                     <>
                       <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Deploying...
+                      {t('deploying')}
                     </>
                   ) : (
                     <>
                       <Rocket className="h-4 w-4 mr-2" />
-                      Deploy
+                      {t('deploy')}
                     </>
                   )}
                 </Button>

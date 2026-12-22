@@ -1,5 +1,7 @@
 import { Errors as GitErrors } from 'isomorphic-git';
 import { X, ArrowDown, ArrowUp } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Trans } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Link } from 'react-router-dom';
@@ -19,6 +21,8 @@ interface SyncStepErrorProps {
 }
 
 export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPull, remoteName, remoteUrl, context = 'sync' }: SyncStepErrorProps) {
+  const { t } = useTranslation();
+
   const renderForcePullButton = () => (
     <Button
       variant="outline"
@@ -27,7 +31,7 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
       className="w-full hover:bg-destructive-foreground/20 border-destructive-foreground/20"
     >
       <ArrowDown className="size-4" />
-      Force Pull
+      {t('gitSyncForcePull')}
     </Button>
   );
 
@@ -39,7 +43,7 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
       className="w-full hover:bg-destructive-foreground/20 border-destructive-foreground/20"
     >
       <ArrowUp className="size-4" />
-      Force Push
+      {t('gitSyncForcePush')}
     </Button>
   );
 
@@ -50,7 +54,7 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
       onClick={onPull}
     >
       <ArrowDown className="size-4" />
-      Pull
+      {t('gitSyncPull')}
     </Button>
   );
 
@@ -73,8 +77,8 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
         <div className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
             <AlertDescription className="text-sm flex-1">
-              <strong>Changes from another device detected.</strong> {remoteName} has commits that aren't in this browser yet.
-              Pull them in first, or force push to overwrite them with what's here (not recommended if you want to keep that other work).
+              <strong>{t('gitSyncDivergedTitle')}</strong>{' '}
+              {t('gitSyncDivergedBody', { remoteName })}
             </AlertDescription>
             {renderDismissButton()}
           </div>
@@ -94,7 +98,7 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
         <div className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
             <AlertDescription className="text-sm flex-1">
-              Cannot merge changes automatically. Your local changes conflict with the remote repository.
+              {t('gitSyncMergeNotSupported')}
             </AlertDescription>
             {renderDismissButton()}
           </div>
@@ -114,7 +118,7 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
         <div className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
             <AlertDescription className="text-sm flex-1">
-              Cannot fast-forward. The remote has changes that conflict with your local commits.
+              {t('gitSyncFastForwardFailed')}
             </AlertDescription>
             {renderDismissButton()}
           </div>
@@ -129,10 +133,9 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
 
   // PushRejectedError - remote has changes
   if (error instanceof GitErrors.PushRejectedError) {
-    // Different message based on context
     const message = context === 'configure'
-      ? `The repository on ${remoteName} is not empty. You'll need to force push to overwrite it with your local project.`
-      : `Push rejected. The remote repository has changes you don't have locally. Try pulling first.`;
+      ? t('gitSyncPushRejectedConfigure', { remoteName })
+      : t('gitSyncPushRejectedSync');
 
     return (
       <Alert variant="destructive">
@@ -155,29 +158,44 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
 
   // HTTP errors
   if (error instanceof GitErrors.HttpError) {
-    let message: React.ReactNode = `HTTP Error: ${error.data.statusCode} ${error.data.statusMessage}`;
+    let message: React.ReactNode = t('gitSyncHttpError', {
+      status: error.data.statusCode,
+      statusMessage: error.data.statusMessage,
+    });
+
+    const settingsLink = (
+      <Link to="/settings/git" className="underline">
+        {t('settings')}
+      </Link>
+    );
 
     // Check if remoteUrl is a Nostr URL
     if (remoteUrl?.protocol === 'nostr:') {
       // This should never happen
       getSentryInstance()?.captureException(error);
-      message = `There was an HTTP (${error.data.statusCode}) error communicating with Nostr Git servers.`
+      message = t('gitSyncHttpNostrError', { status: error.data.statusCode });
     } else if (remoteUrl && remoteUrl.protocol !== 'http:' && remoteUrl.protocol !== 'https:') {
       // Handle standard HTTP errors based on status code
       switch (error.data.statusCode) {
         case 401:
           message = context === 'configure'
-            ? <>Your credentials for {remoteName} are invalid or expired. Please check your login in <Link to="/settings/git" className="underline">Git Settings</Link>.</>
-            : <>Your API token for {remoteName} is probably invalid or expired. Please try logging out and back into {remoteName} in <Link to="/settings/git" className="underline">Git Settings</Link>.</>;
+            ? <Trans i18nKey="gitSyncAuthInvalid" values={{ remoteName }} components={{ settings: settingsLink }} />
+            : <Trans i18nKey="gitSyncTokenInvalid" values={{ remoteName }} components={{ settings: settingsLink }} />;
           break;
         case 403:
           message = context === 'configure'
-            ? <>You don't have permission to push to this repository on {remoteName}. Make sure the repository exists and you have write access.</>
-            : <>You don't have permission to access this repository on {remoteName}. Try checking your permissions on <a href={remoteUrl.origin} target="_blank" className="underline">{remoteName}</a>.</>;
+            ? t('gitSyncForbiddenPush', { remoteName })
+            : <Trans
+                i18nKey="gitSyncForbiddenAccess"
+                values={{ remoteName }}
+                components={{
+                  remote: <a href={remoteUrl.origin} target="_blank" className="underline">{remoteName}</a>,
+                }}
+              />;
           break;
         case 404:
           if (context === 'configure') {
-            message = <>Repository not found on {remoteName}. Make sure you've created the repository first and the URL is correct.</>;
+            message = t('gitSyncRepositoryNotFound', { remoteName });
           }
           break;
       }
@@ -185,14 +203,14 @@ export function SyncStepError({ error, onDismiss, onForcePull, onForcePush, onPu
       // No remoteUrl available or it's a standard HTTP/HTTPS URL
       switch (error.data.statusCode) {
         case 401:
-          message = <>Your credentials for {remoteName} are invalid or expired. Please check your login in <Link to="/settings/git" className="underline">Git Settings</Link>.</>;
+          message = <Trans i18nKey="gitSyncAuthInvalid" values={{ remoteName }} components={{ settings: settingsLink }} />;
           break;
         case 403:
-          message = <>You don't have permission to push to this repository on {remoteName}. Make sure the repository exists and you have write access.</>;
+          message = t('gitSyncForbiddenPush', { remoteName });
           break;
         case 404:
           if (context === 'configure') {
-            message = <>Repository not found on {remoteName}. Make sure you've created the repository first and the URL is correct.</>;
+            message = t('gitSyncRepositoryNotFound', { remoteName });
           }
           break;
       }

@@ -1,6 +1,6 @@
 # Marlowe — Full Documentation
 
-Complete documentation for Marlowe v10.34.2, an open-source, browser-based
+Complete documentation for Marlowe v10.35.0, an open-source, browser-based
 AI-powered app builder that is a fork of [Shakespeare](https://shakespeare.diy).
 
 This file is the "read everything at once" companion to

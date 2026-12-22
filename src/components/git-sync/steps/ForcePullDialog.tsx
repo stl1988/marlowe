@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation, Trans } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,8 @@ export function ForcePullDialog({
   onConfirm,
   remoteName,
 }: ForcePullDialogProps) {
+  const { t } = useTranslation();
+
   const handleConfirm = () => {
     onOpenChange(false);
     onConfirm();
@@ -33,25 +36,32 @@ export function ForcePullDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-destructive" />
-            Force Pull - Discard Local Changes?
+            {t('gitSyncForcePullTitle')}
           </DialogTitle>
           <DialogDescription className="space-y-3">
             <p>
-              This will <strong className="text-destructive">completely reset your local repository</strong> to match the repository pushed to <strong>{remoteName}</strong>, permanently deleting all local commits and changes that don't exist on {remoteName}.
+              <Trans
+                i18nKey="gitSyncForcePullBody"
+                values={{ remoteName }}
+                components={{
+                  reset: <strong className="text-destructive" />,
+                  remote: <strong />,
+                }}
+              />
             </p>
             <div className="rounded-md bg-destructive/10 p-3 text-sm border border-destructive/20">
-              <p className="font-medium text-destructive mb-1">What will be deleted:</p>
+              <p className="font-medium text-destructive mb-1">{t('gitSyncForcePullDeletedHeading')}</p>
               <ul className="list-disc list-outside space-y-1 text-muted-foreground ml-5">
-                <li>All local commits that haven't been pushed to {remoteName}</li>
-                <li>Any work not available on {remoteName}</li>
-                <li>All uncommitted changes</li>
+                <li>{t('gitSyncForcePullDeletedCommits', { remoteName })}</li>
+                <li>{t('gitSyncForcePullDeletedWork', { remoteName })}</li>
+                <li>{t('gitSyncForcePullDeletedUncommitted')}</li>
               </ul>
             </div>
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('gitSyncCancel')}
           </Button>
           <Button
             onClick={handleConfirm}
@@ -59,7 +69,7 @@ export function ForcePullDialog({
             className="gap-2"
           >
             <AlertTriangle className="h-4 w-4" />
-            Force Pull
+            {t('gitSyncForcePull')}
           </Button>
         </DialogFooter>
       </DialogContent>
