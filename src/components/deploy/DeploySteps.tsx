@@ -39,6 +39,8 @@ import { DenoDeployAdapter } from '@/lib/deploy/DenoDeployAdapter';
 import { RailwayAdapter } from '@/lib/deploy/RailwayAdapter';
 import { readNsiteVfsConfig, writeNsiteVfsConfig } from '@/lib/nsiteConfig';
 import { DEFAULT_SNAPSHOT_GATEWAY } from '@/lib/utils/nsite';
+import { runDeployJob, cancelDeployJob } from '@/lib/deploy/deployJobs';
+import { useDeployJob } from '@/hooks/useDeployJob';
 import type { NsiteVfsConfig } from '@/lib/nsiteConfig';
 import { projectNameToDTag } from '@/lib/utils/nsite';
 
@@ -158,7 +160,12 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
 
   const [selectedProviderId, setSelectedProviderId] = useState<string>('');
   const [isDeploying, setIsDeploying] = useState(false);
-  const [deployProgress, setDeployProgress] = useState<DeployProgress | undefined>(undefined);
+  /**
+   * The deploy, read from the job store rather than local state — that is what
+   * lets a deploy started here keep running after the popover closes.
+   */
+  const deployJob = useDeployJob(projectId);
+  const deployProgress = deployJob?.status === 'running' ? deployJob.progress : undefined;
   const [deployResult, setDeployResult] = useState<DeployResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isNpanelFormValid, setIsNpanelFormValid] = useState(true);
@@ -287,7 +294,6 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
     setIsDeploying(true);
     setError(null);
     setDeployResult(null);
-    setDeployProgress(undefined);
 
     try {
       const projectPath = `${projectsPath}/${projectId}`;
@@ -445,11 +451,23 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
         throw new Error('Unknown provider type');
       }
 
-      const result = await adapter.deploy({
-        projectId,
-        projectPath,
-        onProgress: (progress) => setDeployProgress(progress),
+      // The deploy runs in the module-level job store, so closing this popover
+      // (or switching projects) does not stop it. Progress and cancellation
+      // both travel through it.
+      const job = await runDeployJob(projectId, selectedProvider.id, async ({ onProgress, signal }) => {
+        const result = await adapter.deploy({ projectId, projectPath, onProgress, signal });
+        return result;
       });
+
+      if (job.status === 'cancelled') {
+        return;
+      }
+
+      if (job.status === 'failed') {
+        throw new Error(job.error);
+      }
+
+      const result = job.result;
 
       // Save project-specific settings (updateSettings now automatically sets currentProvider)
       if (selectedProvider.type === 'npanel') {
@@ -1179,14 +1197,23 @@ export function DeploySteps({ projectId, projectName, onClose }: DeployStepsProp
                 </Alert>
               )}
 
-              {/* Live progress: the stage name and a bar when it can be measured */}
+              {/* Live progress: the stage name, a bar when it can be measured, and a way out */}
               {isDeploying && deployProgress && (
                 <div className="space-y-1" aria-live="polite">
                   <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
                     <span>{deployProgress.stageKey ? t(deployProgress.stageKey) : deployProgress.stage}</span>
-                    {deployProgress.detail && (
-                      <span className="shrink-0 font-mono tabular-nums">{deployProgress.detail}</span>
-                    )}
+                    <div className="flex shrink-0 items-center gap-2">
+                      {deployProgress.detail && (
+                        <span className="font-mono tabular-nums">{deployProgress.detail}</span>
+                      )}
+                      <button
+                        type="button"
+                        className="underline hover:text-foreground"
+                        onClick={() => cancelDeployJob(projectId)}
+                      >
+                        {t('deployCancel')}
+                      </button>
+                    </div>
                   </div>
                   {typeof deployProgress.fraction === 'number' && (
                     <div className="h-1 overflow-hidden rounded-full bg-muted">

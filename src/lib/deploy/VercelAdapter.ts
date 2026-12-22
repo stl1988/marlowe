@@ -1,4 +1,5 @@
 import type { JSRuntimeFS } from '../JSRuntime';
+import { throwIfAborted } from './types';
 import type { DeployAdapter, DeployOptions, DeployResult, VercelDeployConfig } from './types';
 import { proxyUrl } from '../proxyUrl';
 
@@ -37,7 +38,7 @@ export class VercelAdapter implements DeployAdapter {
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
-    const { projectId, projectPath } = options;
+    const { projectId, projectPath, signal } = options;
 
     // Check if dist directory exists and contains index.html
     const distPath = `${projectPath}/dist`;
@@ -48,6 +49,7 @@ export class VercelAdapter implements DeployAdapter {
     }
 
     // Collect all files from dist directory
+    throwIfAborted(signal);
     const files: VercelFile[] = [];
     await this.collectFiles(distPath, '', files);
 

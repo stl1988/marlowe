@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import type { JSRuntimeFS } from '../JSRuntime';
+import { throwIfAborted } from './types';
 import type { DeployAdapter, DeployOptions, DeployResult, NetlifyDeployConfig } from './types';
 import { proxyUrl } from '../proxyUrl';
 
@@ -42,7 +43,7 @@ export class NetlifyAdapter implements DeployAdapter {
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
-    const { projectId, projectPath } = options;
+    const { projectId, projectPath, signal } = options;
 
     // Check if dist directory exists and contains index.html
     const distPath = `${projectPath}/dist`;
@@ -68,6 +69,7 @@ export class NetlifyAdapter implements DeployAdapter {
     }
 
     // Collect files and their SHA1 hashes
+    throwIfAborted(signal);
     const files: Record<string, string> = {};
     const fileContents = new Map<string, Uint8Array>();
     await this.collectFiles(distPath, '', files, fileContents);

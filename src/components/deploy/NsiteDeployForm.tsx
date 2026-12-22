@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -40,6 +41,7 @@ export function NsiteDeployForm({
   onSiteDescriptionChange,
   onPublishSnapshotChange,
 }: NsiteDeployFormProps) {
+  const { t } = useTranslation();
   const [siteTitle, setSiteTitle] = useState(savedSiteTitle ?? projectName);
   const [siteDescription, setSiteDescription] = useState(savedSiteDescription ?? '');
 
@@ -82,16 +84,14 @@ export function NsiteDeployForm({
         <Alert>
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            <strong>Site identity is changing.</strong> This project was previously deployed with a
-            dedicated private key. Going forward, it will deploy under your Nostr identity. The old
-            site will remain at its original address until overwritten.
+            <strong>{t('nsiteMigrationTitle')}</strong> {t('nsiteMigrationBody')}
           </AlertDescription>
         </Alert>
       )}
 
       {/* Site type toggle */}
       <div className="space-y-2">
-        <Label>Site type</Label>
+        <Label>{t('nsiteSiteType')}</Label>
         <ToggleGroup
           type="single"
           value={siteType}
@@ -99,43 +99,46 @@ export function NsiteDeployForm({
           className="justify-start"
         >
           <ToggleGroupItem value="named" className="text-xs">
-            Named site
+            {t('nsiteNamedSite')}
           </ToggleGroupItem>
           <ToggleGroupItem value="root" className="text-xs">
-            Root site
+            {t('nsiteRootSite')}
           </ToggleGroupItem>
         </ToggleGroup>
         <p className="text-xs text-muted-foreground">
           {siteType === 'root'
-            ? 'Publishes as kind 15128 — served at your npub subdomain (e.g. npub1….nsite.lol).'
-            : 'Publishes as kind 35128 — served at a named subdomain (e.g. mysite.nsite.lol).'}
+            ? t('nsiteRootSiteHint')
+            : t('nsiteNamedSiteHint')}
         </p>
       </div>
 
       {/* Site title */}
       <div className="space-y-2">
-        <Label htmlFor="nsite-title">Site Title</Label>
+        <Label htmlFor="nsite-title">{t('nsiteSiteTitle')}</Label>
         <Input
           id="nsite-title"
           value={siteTitle}
           onChange={(e) => handleSiteTitleChange(e.target.value)}
-          placeholder="My Nostr Site"
+          placeholder={t('nsiteSiteTitlePlaceholder')}
         />
         <p className="text-xs text-muted-foreground">
           {siteType === 'named'
-            ? 'Used as the site title and to derive the named-site identifier.'
-            : 'Shown by nsite gateways and directories.'}
+            ? t('nsiteSiteTitleHintNamed')
+            : t('nsiteSiteTitleHintRoot')}
         </p>
       </div>
 
       {/* Site description */}
       <div className="space-y-2">
-        <Label htmlFor="nsite-description">Description <span className="text-muted-foreground font-normal">(optional)</span></Label>
+        <Label htmlFor="nsite-description">
+          {t('nsiteDescription')}{' '}
+          <span className="text-muted-foreground font-normal">{t('nsiteOptional')}</span>
+        </Label>
         <Textarea
           id="nsite-description"
           value={siteDescription}
           onChange={(e) => handleSiteDescriptionChange(e.target.value)}
-          placeholder="A short description of this site…"
+          placeholder={t('nsiteDescriptionPlaceholder')}
           rows={3}
         />
       </div>

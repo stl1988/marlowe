@@ -1,5 +1,21 @@
 # Changelog
 
+## [10.36.0] - 2026-12-19
+
+### Added
+- **Deploys can be cancelled** (from Shakespeare 9.18.0): the progress row now has a "Cancel" link. `cancelDeployJob()` aborts the signal, and every adapter checks it at boundaries where stopping is harmless — between upload batches, before building or signing the manifest, and immediately before publishing. A blob already uploaded stays uploaded; this stops the work, it does not roll anything back.
+
+### Fixed
+- **Background deploys were built in 10.34.0 but never wired up.** `deployJobs.ts` and `useDeployJob` existed and were exported, but nothing called them: `DeploySteps` kept running the deploy inside its own `try` block, so closing the popover still killed it. The changelog for 10.34.0 claimed deploys survived the popover; that was wrong. The dialog now runs through `runDeployJob()`, reads progress back from the store, and the deploy genuinely outlives the component.
+- **`DeployOptions.signal` was declared but never read.** `NsiteAdapter` already used `AbortController` for upload timeouts, but not for the caller's signal, and none of the HTTP adapters looked at it at all. All six adapters now honour it via a shared `throwIfAborted()` helper.
+
+### Changed
+- **The nsite deploy form is translated**, in all twelve languages: the migration notice, site type toggle with both hints, title and description fields with their hints and placeholders, and the "(optional)" marker. That is one of the seven remaining provider forms; the other six follow in later releases.
+
+### Notes
+- **A snapshot is deliberately not cancellable.** By the time the snapshot is published the live site is already out, so a cancelled snapshot would leave the version history half-written — worse than finishing it.
+- **`isDeploying` is now derived from the job store's status** rather than a local flag, so a deploy started in an earlier session of the dialog still shows its progress when reopened.
+
 ## [10.35.0] - 2026-12-19
 
 ### Fixed

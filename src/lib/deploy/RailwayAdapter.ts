@@ -1,4 +1,5 @@
 import type { JSRuntimeFS } from '../JSRuntime';
+import { throwIfAborted } from './types';
 import type { DeployAdapter, DeployOptions, DeployResult, RailwayDeployConfig } from './types';
 import { proxyUrl } from '../proxyUrl';
 
@@ -82,9 +83,10 @@ export class RailwayAdapter implements DeployAdapter {
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
-    const { projectId, projectPath } = options;
+    const { projectId, projectPath, signal } = options;
 
     // Step 1: Ensure we have a workspace
+    throwIfAborted(signal);
     if (!this.workspaceId) {
       const workspaces = await this.getWorkspaces();
       if (workspaces.length === 0) {

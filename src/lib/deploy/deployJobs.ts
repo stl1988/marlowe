@@ -11,10 +11,12 @@ import type { DeployProgress, DeployResult } from './types';
 export type DeployJob =
   | { status: 'running'; providerId: string; progress?: DeployProgress }
   | { status: 'succeeded'; providerId: string; result: DeployResult }
-  | { status: 'failed'; providerId: string; error: string };
+  | { status: 'failed'; providerId: string; error: string }
+  | { status: 'cancelled'; providerId: string };
 
 interface Entry {
   job: DeployJob;
+  controller?: AbortController;
 }
 
 const entries = new Map<string, Entry>();
@@ -43,28 +45,39 @@ export function subscribeDeployJobs(listener: () => void): () => void {
  *
  * Resolves with the job it ended as. Never rejects: a failure is a state of the
  * job, not an exception, because the job outlives the component that started it.
+ *
+ * The task receives `signal`, which is aborted by {@link cancelDeployJob}.
  */
 export async function runDeployJob(
   projectId: string,
   providerId: string,
-  task: (onProgress: (progress: DeployProgress) => void) => Promise<DeployResult>,
+  task: (ctx: { onProgress: (progress: DeployProgress) => void; signal: AbortSignal }) => Promise<DeployResult>,
 ): Promise<DeployJob> {
-  set(projectId, { job: { status: 'running', providerId } });
+  const controller = new AbortController();
+  set(projectId, { job: { status: 'running', providerId }, controller });
+
+  const onProgress = (progress: DeployProgress) => {
+    // Only update if it is still running: a late progress event from an
+    // abandoned deploy must not overwrite a finished one.
+    const current = entries.get(projectId)?.job;
+    if (current?.status === 'running') {
+      const entry = entries.get(projectId);
+      if (entry) set(projectId, { ...entry, job: { status: 'running', providerId, progress } });
+    }
+  };
 
   try {
-    const result = await task((progress) => {
-      // Only update if it is still running: a late progress event from an
-      // abandoned deploy must not overwrite a finished one.
-      const current = entries.get(projectId)?.job;
-      if (current?.status === 'running') {
-        set(projectId, { job: { status: 'running', providerId, progress } });
-      }
-    });
-
+    const result = await task({ onProgress, signal: controller.signal });
     const job: DeployJob = { status: 'succeeded', providerId, result };
     set(projectId, { job });
     return job;
   } catch (error) {
+    if (controller.signal.aborted) {
+      const job: DeployJob = { status: 'cancelled', providerId };
+      set(projectId, { job });
+      return job;
+    }
+
     const job: DeployJob = {
       status: 'failed',
       providerId,
@@ -75,7 +88,24 @@ export async function runDeployJob(
   }
 }
 
-/** Forget a project's deploy (e.g. when a new one is started from scratch). */
+/**
+ * Stop a running deploy.
+ *
+ * The adapter sees an aborted signal and stops where it can (between uploads,
+ * before publishing). A blob already uploaded stays uploaded — this stops the
+ * work, it does not roll anything back.
+ */
+export function cancelDeployJob(projectId: string): void {
+  const entry = entries.get(projectId);
+  if (entry?.job.status !== 'running') return;
+
+  entry.controller?.abort();
+  // Mark it at once so the UI stops showing a spinner, even if the adapter
+  // takes a moment to notice.
+  set(projectId, { job: { status: 'cancelled', providerId: entry.job.providerId } });
+}
+
+/** Forget a project's deploy (e.g. when starting a fresh one from the dialog). */
 export function clearDeployJob(projectId: string): void {
   set(projectId, undefined);
 }

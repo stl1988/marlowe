@@ -7,7 +7,7 @@ what is deliberately not being adopted.
 
 - **Reference checkout**: `/projects/shakespeare-9-22-0` (version 9.22.0, with git history)
 - **Marlowe target version**: see `package.json`
-- **Last updated**: 2026-12-19 (Marlowe 10.34.0)
+- **Last updated**: 2026-12-19 (Marlowe 10.36.0)
 
 ## The Rules
 
@@ -56,7 +56,7 @@ Legend: ✅ ported · 🔜 planned · ⏸️ deferred · ❌ deliberately not
 | 9.21.2 | Prompt caching (static system prompt + reminder) | ✅ (opt-in) | 10.32.0 |
 | 9.19.0 | Message queue | ✅ | 10.33.0 |
 | 9.18.0 | Deploy progress | ✅ | 10.34.0 |
-| 9.18.0 | Background deploys + cancel | 🔜 | |
+| 9.18.0 | Background deploys + cancel | ✅ | 10.36.0 |
 | 9.18.0 | Preview signer (NIP-07 in the iframe) | 🔜 | |
 | 9.21.2 | Lockfile support (npm/pnpm/yarn/bun) | 🔜 | |
 | 9.17.0 | Python (Pyodide) | 🔜 | |
@@ -160,6 +160,28 @@ must not be lost when porting:
   changes it for generating **and** editing. The fal.ai retry on HTTP 400/422
   must never drop the source images, or an edit silently becomes a fresh
   generation.
+
+## Deploy Job Pitfalls (10.36.0)
+
+A fault worth remembering, because it survived a green build: **`deployJobs.ts`
+existed for two releases without a single caller.** Exported code is not dead
+code as far as TypeScript is concerned, so nothing complained — and the
+changelog claimed a behaviour that did not exist.
+
+Rules that follow from it:
+
+- **Wire a store in the same change that adds it**, or do not add it. An unused
+  export is invisible in review and in the build.
+- **`DeployOptions.signal` must be read by every adapter.** It was declared
+  early and ignored everywhere; only `NsiteAdapter` had an `AbortController`,
+  and that was for upload timeouts, not cancellation. Use the shared
+  `throwIfAborted()` and check it at *boundaries* — between batches, before
+  publishing — never mid-request.
+- **A snapshot is not cancellable on purpose.** The live site is already out by
+  then; half a snapshot is worse than a complete one.
+- **`isDeploying` must be derived from the job store**, not a local flag,
+  otherwise a deploy started before the popover closed shows nothing when it is
+  reopened.
 
 ## Queue Pitfalls (10.33.0)
 

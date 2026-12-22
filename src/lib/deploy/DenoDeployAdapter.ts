@@ -1,4 +1,5 @@
 import type { JSRuntimeFS } from '../JSRuntime';
+import { throwIfAborted } from './types';
 import type { DeployAdapter, DeployOptions, DeployResult, DenoDeployConfig } from './types';
 import { proxyUrl } from '../proxyUrl';
 
@@ -48,7 +49,7 @@ export class DenoDeployAdapter implements DeployAdapter {
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
-    const { projectId, projectPath } = options;
+    const { projectId, projectPath, signal } = options;
 
     // Check if dist directory exists and contains index.html
     const distPath = `${projectPath}/dist`;
@@ -61,9 +62,11 @@ export class DenoDeployAdapter implements DeployAdapter {
     const projectName = this.projectName || projectId;
 
     // Step 1: Get or create project
+    throwIfAborted(signal);
     const project = await this.getOrCreateProject(projectName);
 
     // Step 2: Collect all files and build assets
+    throwIfAborted(signal);
     const assets: Record<string, { kind: string; content: string; encoding: string }> = {};
     await this.collectFiles(distPath, '', assets);
 

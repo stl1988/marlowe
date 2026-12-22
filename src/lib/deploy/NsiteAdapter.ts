@@ -384,8 +384,13 @@ export class NsiteAdapter implements DeployAdapter {
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
-    const { projectPath } = options;
+    const { projectPath, signal } = options;
     const distPath = `${projectPath}/dist`;
+
+    /** Throw if the user cancelled, so the deploy stops where it is. */
+    const throwIfCancelled = () => {
+      if (signal?.aborted) throw new DOMException('Deployment cancelled', 'AbortError');
+    };
 
     // Verify build output exists
     try {
@@ -435,11 +440,13 @@ export class NsiteAdapter implements DeployAdapter {
     }
 
     // ── Step 2: Pre-sign batched BUD-02 auth tokens ───────────────────────────
+    throwIfCancelled();
     // One kind-24242 event covers up to UPLOAD_AUTH_BATCH_SIZE sha256 hashes,
     // dramatically reducing signer calls when using remote signers/bunkers.
     const batchTotal = Math.ceil(files.length / UPLOAD_AUTH_BATCH_SIZE);
     const authTokenMap = new Map<string, string>();
     for (let i = 0; i < files.length; i += UPLOAD_AUTH_BATCH_SIZE) {
+      throwIfCancelled();
       const batch = files.slice(i, i + UPLOAD_AUTH_BATCH_SIZE);
       const hashes = batch.map(f => f.sha256);
       // Signing with a remote signer is the slowest part after uploading, so
@@ -480,6 +487,9 @@ export class NsiteAdapter implements DeployAdapter {
         runConcurrent(files, UPLOAD_CONCURRENCY, async (file) => {
           const authHeader = authTokenMap.get(file.sha256);
           if (!authHeader) return;
+          // Checked per file rather than per server, so a cancel stops the
+          // upload queue quickly instead of after the current batch.
+          throwIfCancelled();
           const stats = serverStats.get(serverBase);
           const attempt = await uploadToServer(serverBase, file, authHeader);
           if (attempt.ok) {
@@ -524,6 +534,7 @@ export class NsiteAdapter implements DeployAdapter {
     // ── Step 4: Build the site manifest event ────────────────────────────────
     // kind 35128 for named sites (has siteIdentifier / d tag)
     // kind 15128 for root site (no d tag)
+    throwIfCancelled();
     progress('deployStageManifest');
     const isNamedSite = Boolean(this.siteIdentifier);
     const manifestKind = isNamedSite ? NSITE_NAMED_SITE_KIND : NSITE_ROOT_SITE_KIND;
@@ -591,6 +602,8 @@ export class NsiteAdapter implements DeployAdapter {
     // actually took it, and publishing to the group as a whole reports success
     // the moment one of them does — throwing away what the others said.
     progress('deployStagePublishing');
+    // Last chance to stop before anything becomes visible on the relays.
+    throwIfCancelled();
     const publish = await publishToRelays(this.nostr, manifestEvent, this.relayUrls);
     progress('deployStagePublishing', `${String(publish.accepted.length)}/${String(this.relayUrls.length)}`, 1);
 

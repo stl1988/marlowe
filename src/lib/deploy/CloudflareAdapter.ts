@@ -1,4 +1,5 @@
 import type { JSRuntimeFS } from '../JSRuntime';
+import { throwIfAborted } from './types';
 import type { DeployAdapter, DeployOptions, DeployResult, CloudflareDeployConfig } from './types';
 import { proxyUrl } from '../proxyUrl';
 import { parse as parseJsonc } from 'jsonc-parser';
@@ -77,7 +78,7 @@ export class CloudflareAdapter implements DeployAdapter {
   }
 
   async deploy(options: DeployOptions): Promise<DeployResult> {
-    const { projectId, projectPath } = options;
+    const { projectId, projectPath, signal } = options;
 
     // Try to read wrangler.jsonc configuration
     const wranglerConfig = await this.readWranglerConfig(projectPath);
@@ -93,6 +94,7 @@ export class CloudflareAdapter implements DeployAdapter {
     const scriptName = this.projectName || projectId;
 
     // Step 1: Collect all files and build manifest
+    throwIfAborted(signal);
     const files = new Map<string, FileInfo>();
     await this.collectFiles(distPath, '', files);
 

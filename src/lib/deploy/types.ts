@@ -27,6 +27,17 @@ export interface DeployProgress {
   detail?: string;
 }
 
+/**
+ * Throw if the deploy was cancelled.
+ *
+ * Adapters call this at the boundaries where stopping is harmless — between
+ * uploads, before publishing — rather than mid-request, so a cancel never
+ * leaves a half-written manifest behind.
+ */
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DOMException('Deployment cancelled', 'AbortError');
+}
+
 export interface DeployResult {
   /** The deployed URL */
   url: string;
