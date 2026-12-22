@@ -441,6 +441,7 @@ export function DeploySettings() {
  * the deploy-by-deploy read the dialog does when somebody opens it.
  */
 function HeldSites({ provider, onOpen }: { provider: NpanelProvider; onOpen: () => void }) {
+  const { t } = useTranslation();
   const { data } = useNpanelClaimCount(provider);
 
   // Nothing to say until the gateway says there is something, so a gateway with
@@ -451,18 +452,18 @@ function HeldSites({ provider, onOpen }: { provider: NpanelProvider; onOpen: () 
     <div className="rounded-lg border border-dashed p-4 flex flex-wrap items-center justify-between gap-3">
       <div className="space-y-1">
         <h4 className="text-sm font-medium">
-          {data.waiting === 1
-            ? `One name is waiting for you on ${provider.domain}`
-            : `${data.waiting} names are waiting for you on ${provider.domain}`}
+          {t('heldSitesTitle', { count: data.waiting, domain: provider.domain })}
         </h4>
         <p className="text-sm text-muted-foreground">
-          You published {data.waiting === 1 ? 'it' : 'them'} before {provider.domain} moved to{' '}
-          {provider.name}. {data.waiting === 1 ? 'It is' : 'They are'} being served from an archive
-          until you take {data.waiting === 1 ? 'it' : 'them'} back.
+          {t('heldSitesDescription', {
+            count: data.waiting,
+            domain: provider.domain,
+            provider: provider.name,
+          })}
         </p>
       </div>
       <Button variant="outline" onClick={onOpen}>
-        Take back sites
+        {t('heldSitesAction')}
       </Button>
     </div>
   );

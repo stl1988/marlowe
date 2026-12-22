@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.34.2] - 2026-12-19
+
+### Fixed
+- **The "names waiting for you" card in Deploy settings was never translated at all.** `HeldSites` built its heading, sentence and button label with a template literal and hand-rolled `count === 1 ? … : …` branches, so every language showed English and no plural rule was ever applied. It now uses three keys (`heldSitesTitle`, `heldSitesDescription`, `heldSitesAction`) with i18next plural forms, in all twelve languages — including Polish's `_few`/`_many` and Chinese's `_other`-only form.
+
+### Notes
+- **On the question of missing plural keys in Chinese**: there are none that matter. Chinese has no plural distinction, so a single `_other` form is exactly right and is what every count key in `zh.json` has. The eight count-driven strings (`queuedAttachments`, `snapshotsCount`, `snapshotsFileCount`, `skippedSourceMaps`, `createGiftCards`, `downloadedGiftCards`, `successfullyCreatedGiftCards`, `toolsDiscovered`) are all covered.
+- **The place worth checking by hand was not a plural gap but a missing translation**, described above — Deploy settings, with a `*.shakespeare.wtf` name waiting to be taken back. That card only appears when the gateway reports a held name, which is why it went unnoticed.
+
 ## [10.34.1] - 2026-12-19
 
 ### Fixed
